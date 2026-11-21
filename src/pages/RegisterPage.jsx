@@ -71,20 +71,29 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  function submit(e) {
+  const [loading, setLoading] = useState(false);
+
+  async function submit(e) {
     e.preventDefault();
     setError("");
+
     if (password.length < 8) {
       setError("Пароль должен содержать минимум 8 символов.");
       return;
     }
+
+    setLoading(true);
+
     try {
-      registerUser({ name, email, password });
+      await registerUser({ name, email, password });
       navigate("/projects", { replace: true });
     } catch (err) {
       setError(err.message);
+    } finally {
+      setLoading(false);
     }
   }
+
   return (
     <div className="min-h-screen bg-white lg:grid lg:grid-cols-[minmax(420px,42%)_1fr]">
       <AuthAside />
@@ -174,9 +183,10 @@ export default function RegisterPage() {
               )}
               <button
                 type="submit"
-                className="h-11 w-full rounded-lg bg-violet-600 text-sm font-medium text-white hover:bg-violet-700"
+                disabled={loading}
+                className="h-11 w-full rounded-lg bg-violet-600 text-sm font-medium text-white hover:bg-violet-700 disabled:opacity-60"
               >
-                Создать аккаунт
+                {loading ? "Создаём аккаунт..." : "Создать аккаунт"}
               </button>
             </form>
             <p className="mt-6 text-xs leading-5 text-gray-400">

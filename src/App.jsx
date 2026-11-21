@@ -22,9 +22,13 @@ import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import ProjectsPage from "./pages/ProjectsPage";
 
-import { getSession, clearSession } from "./services/authService";
+import {
+  getSession,
+  clearSession,
+  getCurrentUser,
+} from "./services/authService";
+
 import { getSelectedProject } from "./services/projectsService";
-import { getTasks } from "./services/tasksService";
 
 const emptyTasks = {
   todo: [],
@@ -35,9 +39,8 @@ const emptyTasks = {
 
 function RequireAuth({ children }) {
   const location = useLocation();
-  const session = getSession();
 
-  return session ? (
+  return getSession() ? (
     children
   ) : (
     <Navigate to="/login" replace state={{ from: location }} />
@@ -67,30 +70,12 @@ function AppLayout() {
   const [globalTasks, setGlobalTasks] = useState(emptyTasks);
   const [selectedTask, setSelectedTask] = useState(null);
 
-  useEffect(() => {
-    let isMounted = true;
-
-    getTasks()
-      .then((loadedTasks) => {
-        if (isMounted && loadedTasks) {
-          setGlobalTasks(loadedTasks);
-        }
-      })
-      .catch((error) => {
-        console.error("Ошибка загрузки задач:", error);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  const handleOpenAI = () => {
+  const openAI = () => {
     setAiContext(null);
     setIsAIChatOpen(true);
   };
 
-  const handleOpenAIWithTask = (task) => {
+  const openAIWithTask = (task) => {
     setAiContext(task);
     setIsAIChatOpen(true);
   };
@@ -99,9 +84,9 @@ function AppLayout() {
     <div className="flex h-screen w-screen bg-white font-sans text-gray-900">
       <Sidebar />
 
-      <div className="flex min-w-0 h-full flex-1 flex-col bg-gray-50/30">
+      <div className="flex-1 flex flex-col min-w-0 h-full bg-gray-50/30">
         <Topbar
-          onOpenAI={handleOpenAI}
+          onOpenAI={openAI}
           tasks={globalTasks}
           onTaskClick={setSelectedTask}
         />
@@ -113,7 +98,7 @@ function AppLayout() {
               element={
                 <RequireProject>
                   <BoardPage
-                    onOpenAIWithTask={handleOpenAIWithTask}
+                    onOpenAIWithTask={openAIWithTask}
                     tasks={globalTasks}
                     setTasks={setGlobalTasks}
                     externalSelectedTask={selectedTask}
@@ -188,7 +173,52 @@ function AppLayout() {
 }
 
 function AppRoutes() {
-  const session = getSession();
+  const [session, setSession] = useState(getSession());
+  const [checkingSession, setCheckingSession] = useState(Boolean(getSession()));
+
+  useEffect(() => {
+    let active = true;
+
+    async function validateSession() {
+      if (!getSession()) {
+        setCheckingSession(false);
+        return;
+      }
+
+      try {
+        const user = await getCurrentUser();
+
+        if (active) {
+          localStorage.setItem("agile-helper-session", JSON.stringify(user));
+          setSession(user);
+        }
+      } catch {
+        clearSession();
+
+        if (active) {
+          setSession(null);
+        }
+      } finally {
+        if (active) {
+          setCheckingSession(false);
+        }
+      }
+    }
+
+    validateSession();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (checkingSession) {
+    return (
+      <div className="min-h-screen grid place-items-center text-gray-500">
+        Проверяем авторизацию…
+      </div>
+    );
+  }
 
   return (
     <Routes>

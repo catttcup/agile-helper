@@ -72,12 +72,13 @@ export default function LoginPage() {
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  function submit(e) {
+  const [loading, setLoading] = useState(false);
+  async function submit(e) {
     e.preventDefault();
     setError("");
     setNotice("");
     try {
-      loginUser({ email, password });
+      await loginUser({ email, password });
       navigate("/projects", { replace: true });
     } catch (err) {
       setError(err.message);

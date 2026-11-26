@@ -23,11 +23,13 @@ import RegisterPage from "./pages/RegisterPage";
 import ProjectsPage from "./pages/ProjectsPage";
 
 import {
+  getToken,
   getSession,
   clearSession,
   getCurrentUser,
 } from "./services/authService";
 
+import { apiRequest } from "./api/api";
 import { getSelectedProject } from "./services/projectsService";
 
 const emptyTasks = {
@@ -36,6 +38,27 @@ const emptyTasks = {
   review: [],
   done: [],
 };
+
+// Вспомогательная функция: массив задач -> объект по колонкам
+function groupTasksByStatus(tasksArray) {
+  const grouped = { todo: [], inProgress: [], review: [], done: [] };
+  tasksArray.forEach((task) => {
+    // Берем sprint_id из бэкенда и превращаем в sprintId для фронтенда
+    const normalizedTask = {
+      ...task,
+      sprintId: task.sprintId || task.sprint_id || "1",
+    };
+
+    // Убираем подчеркивание из статуса, если оно есть (на всякий случай)
+    const rawStatus = normalizedTask.status || "todo";
+    const key = rawStatus === "in_progress" ? "inProgress" : rawStatus;
+
+    if (grouped[key]) {
+      grouped[key].push(normalizedTask);
+    }
+  });
+  return grouped;
+}
 
 function RequireAuth({ children }) {
   const location = useLocation();
@@ -67,8 +90,23 @@ function Logout() {
 function AppLayout() {
   const [isAIChatOpen, setIsAIChatOpen] = useState(false);
   const [aiContext, setAiContext] = useState(null);
-  const [globalTasks, setGlobalTasks] = useState(emptyTasks);
   const [selectedTask, setSelectedTask] = useState(null);
+  const [globalTasks, setGlobalTasks] = useState(emptyTasks);
+
+  // Загружаем задачи с бэкенда при монтировании
+  useEffect(() => {
+    async function loadTasks() {
+      try {
+        const token = getToken();
+        if (!token) return;
+        const tasksArray = await apiRequest("/api/tasks", { token });
+        setGlobalTasks(groupTasksByStatus(tasksArray));
+      } catch (err) {
+        console.error("Не удалось загрузить задачи", err);
+      }
+    }
+    loadTasks();
+  }, []);
 
   const openAI = () => {
     setAiContext(null);
@@ -80,11 +118,22 @@ function AppLayout() {
     setIsAIChatOpen(true);
   };
 
-  return (
-    <div className="flex h-screen w-screen bg-white font-sans text-gray-900">
-      <Sidebar />
+  // Обновление задач (вызывается из AIChatPanel после "Применить")
+  const refreshTasks = async () => {
+    try {
+      const token = getToken();
+      if (!token) return;
+      const tasksArray = await apiRequest("/api/tasks", { token });
+      setGlobalTasks(groupTasksByStatus(tasksArray));
+    } catch (err) {
+      console.error("Не удалось обновить задачи", err);
+    }
+  };
 
-      <div className="flex-1 flex flex-col min-w-0 h-full bg-gray-50/30">
+  return (
+    <div className="flex h-screen w-screen bg-white dark:bg-[#17191F] font-sans text-gray-900 dark:text-gray-100 transition-colors">
+      <Sidebar />
+      <div className="flex-1 flex flex-col min-w-0 h-full bg-gray-50/30 dark:bg-[#17191F]">
         <Topbar
           onOpenAI={openAI}
           tasks={globalTasks}
@@ -103,6 +152,7 @@ function AppLayout() {
                     setTasks={setGlobalTasks}
                     externalSelectedTask={selectedTask}
                     onCloseExternalTask={() => setSelectedTask(null)}
+                    onRefreshTasks={refreshTasks} // <-- передаём для обновления после создания
                   />
                 </RequireProject>
               }
@@ -162,11 +212,11 @@ function AppLayout() {
           </Routes>
         </main>
       </div>
-
       <AIChatPanel
         isOpen={isAIChatOpen}
         onClose={() => setIsAIChatOpen(false)}
         contextTask={aiContext}
+        onTasksUpdated={refreshTasks}
       />
     </div>
   );

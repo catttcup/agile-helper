@@ -1,100 +1,127 @@
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
 import {
-  Folder,
   LayoutDashboard,
+  FolderKanban,
   ListTodo,
   RefreshCw,
-  CalendarDays,
-  GanttChartSquare,
-  BarChart2,
+  Calendar,
+  BarChart3,
   Settings,
-  UserPlus,
+  GanttChart,
+  Plus,
   HelpCircle,
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
 
+const navItems = [
+  { name: "Проекты", path: "/projects", icon: FolderKanban },
+  { name: "Доска", path: "/", icon: LayoutDashboard },
+  { name: "Бэклог", path: "/backlog", icon: ListTodo },
+  { name: "Спринты", path: "/sprints", icon: RefreshCw },
+  { name: "Календарь", path: "/calendar", icon: Calendar },
+  { name: "Диаграмма Ганта", path: "/gantt", icon: GanttChart },
+  { name: "Аналитика", path: "/analytics", icon: BarChart3 },
+  { name: "Настройки", path: "/settings", icon: Settings },
+];
+
 export default function Sidebar() {
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const menuItems = [
-    { icon: Folder, label: "Проекты", path: "/projects" },
-    { icon: LayoutDashboard, label: "Доска", path: "/", end: true },
-    { icon: ListTodo, label: "Бэклог", path: "/backlog" },
-    { icon: RefreshCw, label: "Спринты", path: "/sprints" },
-    { icon: CalendarDays, label: "Календарь", path: "/calendar" },
-    { icon: GanttChartSquare, label: "Диаграмма Ганта", path: "/gantt" },
-    { icon: BarChart2, label: "Аналитика", path: "/analytics" },
-    { icon: Settings, label: "Настройки", path: "/settings" },
-  ];
+
   return (
     <aside
-      className={`${isCollapsed ? "w-20" : "w-64"} border-r border-gray-200 bg-white h-screen flex flex-col transition-all duration-300 shrink-0`}
+      className={`bg-white dark:bg-[#17191F] border-r border-gray-200 dark:border-gray-800 h-screen flex flex-col transition-all duration-300 ${
+        isCollapsed ? "w-20" : "w-64"
+      }`}
     >
-      <div
-        className={`flex items-center gap-3 mb-8 pt-6 ${isCollapsed ? "justify-center" : "px-6"}`}
-      >
-        <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center text-white font-bold shrink-0">
-          Р
+      {/* Верхняя часть: логотип */}
+      <div className="p-4 flex items-center gap-2">
+        <div className="w-8 h-8 shrink-0 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold text-xl">
+          ◇
         </div>
         {!isCollapsed && (
-          <span className="font-bold text-xl whitespace-nowrap">Ржомба</span>
+          <span className="font-bold text-gray-900 dark:text-white text-lg whitespace-nowrap">
+            Ржомба
+          </span>
         )}
       </div>
-      {!isCollapsed && (
-        <div className="mb-5 px-6 text-xs leading-6 text-gray-500">
-          <div>Studio team⌄</div>
-          <div>Pro · 6 участников</div>
-        </div>
-      )}
-      <nav className="flex flex-col gap-1 px-3 flex-1">
-        {menuItems.map((item) => (
+
+      {/* Профиль команды */}
+      <div className="px-4 py-2">
+        <button
+          className={`flex items-center justify-between w-full text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 px-2 py-1.5 rounded-md transition-colors ${
+            isCollapsed ? "justify-center" : ""
+          }`}
+        >
+          {!isCollapsed && <span>Studio team</span>}
+          {!isCollapsed && <span className="text-xs text-gray-400">▼</span>}
+        </button>
+        {!isCollapsed && (
+          <div className="text-xs text-gray-500 dark:text-gray-400 mt-1 px-2">
+            Pro · 6 участников
+          </div>
+        )}
+      </div>
+
+      {/* Навигация */}
+      <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-1">
+        {navItems.map((item) => (
           <NavLink
             key={item.path}
             to={item.path}
-            end={item.end}
-            title={isCollapsed ? item.label : undefined}
             className={({ isActive }) =>
-              `flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors ${isActive ? "bg-indigo-50 text-indigo-700 font-medium" : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"} ${isCollapsed ? "justify-center" : ""}`
+              `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                isActive
+                  ? // АКТИВНЫЙ ПУНКТ: в светлой — светло-фиолетовый, в темной — темно-фиолетовый
+                    "bg-indigo-50 text-indigo-700 dark:bg-[#302A48] dark:text-[#A99AFB]"
+                  : // ОБЫЧНЫЙ ПУНКТ: в светлой — серый, в темной — светло-серый
+                    "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
+              } ${isCollapsed ? "justify-center" : ""}`
             }
+            title={isCollapsed ? item.name : ""}
           >
-            <item.icon size={20} className="shrink-0" />
-            {!isCollapsed && (
-              <span className="whitespace-nowrap">{item.label}</span>
-            )}
+            <item.icon size={18} className="shrink-0" />
+            {!isCollapsed && <span>{item.name}</span>}
           </NavLink>
         ))}
       </nav>
-      {!isCollapsed && (
-        <div className="px-6 pb-2 text-xs text-gray-400">
-          <div className="mb-2 font-medium">ИЗБРАННОЕ</div>
-          <div className="py-1">◈ Платформа 2.0</div>
-          <div className="py-1">◈ Дизайн-система</div>
-        </div>
-      )}
-      <div className="px-3 pb-6 flex flex-col gap-4">
+
+      {/* Низ: Пригласить + Помощь + Кнопка свернуть */}
+      <div className="p-4 border-t border-gray-200 dark:border-gray-800">
         <button
-          className={`flex items-center gap-3 px-3 py-2.5 text-gray-600 hover:bg-gray-100 rounded-lg border border-gray-200 ${isCollapsed ? "justify-center" : ""}`}
+          className={`flex items-center gap-3 px-3 py-2 w-full rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors ${
+            isCollapsed ? "justify-center" : ""
+          }`}
+          title={isCollapsed ? "Пригласить команду" : ""}
         >
-          <UserPlus size={20} />
+          <Plus size={18} className="shrink-0" />
           {!isCollapsed && <span>Пригласить команду</span>}
         </button>
-        {!isCollapsed && (
-          <div className="flex items-center gap-2 px-2 text-sm text-gray-400">
-            <HelpCircle size={16} />
-            Помощь
-          </div>
-        )}
         <button
-          onClick={() => setIsCollapsed((v) => !v)}
-          aria-label="Свернуть или развернуть меню"
-          className={`flex items-center px-3 py-2 text-gray-400 ${isCollapsed ? "justify-center" : ""}`}
+          className={`flex items-center gap-3 px-3 py-2 w-full mt-2 rounded-lg text-sm font-medium text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors ${
+            isCollapsed ? "justify-center" : ""
+          }`}
+          title={isCollapsed ? "Помощь и сочетания клавиш" : ""}
+        >
+          <HelpCircle size={18} className="shrink-0" />
+          {!isCollapsed && <span>Помощь и сочетания клавиш</span>}
+        </button>
+
+        {/* Кнопка сворачивания */}
+        <button
+          onClick={() => setIsCollapsed(!isCollapsed)}
+          className={`flex items-center gap-3 px-3 py-2 w-full mt-2 rounded-lg text-sm font-medium text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors ${
+            isCollapsed ? "justify-center" : ""
+          }`}
+          title={isCollapsed ? "Развернуть панель" : "Свернуть панель"}
         >
           {isCollapsed ? (
-            <PanelLeftOpen size={20} />
+            <PanelLeftOpen size={18} />
           ) : (
-            <PanelLeftClose size={20} />
+            <PanelLeftClose size={18} />
           )}
+          {!isCollapsed && <span>Свернуть панель</span>}
         </button>
       </div>
     </aside>

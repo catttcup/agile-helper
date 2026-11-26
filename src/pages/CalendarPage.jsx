@@ -29,7 +29,6 @@ export default function CalendarPage({
   onCreateTask,
   onTaskClick,
 }) {
-  // Неделя из референса: 2–8 ноября 2026.
   const [anchorDate, setAnchorDate] = useState(new Date(2026, 10, 2));
   const [view, setView] = useState("week");
   const [assignee, setAssignee] = useState("");
@@ -83,24 +82,26 @@ export default function CalendarPage({
       : `${monthLabel(anchorDate)} ${anchorDate.getFullYear()}`;
 
   return (
-    <div className="flex min-h-full w-full bg-white">
+    <div className="flex min-h-full w-full bg-white dark:bg-[#17191F] transition-colors">
       <section
-        className={`min-w-0 flex-1 bg-white pb-6 text-[#252833] transition-all duration-200 ${selectedTask ? "px-4 pt-5" : "px-8 pt-8"}`}
+        className={`min-w-0 flex-1 bg-white dark:bg-[#17191F] pb-6 text-[#252833] dark:text-gray-200 transition-all duration-200 ${selectedTask ? "px-4 pt-5" : "px-8 pt-8"}`}
       >
         <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.6px]">
+            <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.6px] text-gray-900 dark:text-white">
               Календарь
             </h1>
-            <p className="mt-2 text-[16px] text-[#858B9B]">
+            <p className="mt-2 text-[16px] text-[#858B9B] dark:text-gray-400">
               Дедлайны задач команды — в одном календаре.
             </p>
           </div>
           <div className="flex items-center gap-4">
-            <span className="text-[13px] text-[#858B9B]">6 участников</span>
+            <span className="text-[13px] text-[#858B9B] dark:text-gray-500">
+              6 участников
+            </span>
             <button
               onClick={onCreateTask}
-              className="flex h-11 items-center gap-2 rounded-lg bg-[#6C59ED] px-4 text-[14px] font-medium text-white hover:bg-[#5D4BDD]"
+              className="flex h-11 items-center gap-2 rounded-lg bg-[#6C59ED] px-4 text-[14px] font-medium text-white hover:bg-[#5D4BDD] transition-colors"
             >
               <Plus size={22} strokeWidth={2} />
               Создать задачу
@@ -113,23 +114,23 @@ export default function CalendarPage({
             <button
               onClick={() => movePeriod(-1)}
               aria-label="Предыдущий период"
-              className="flex h-11 w-[58px] items-center justify-center rounded-lg border border-[#E2E5ED] text-[#788094] hover:bg-gray-50"
+              className="flex h-11 w-[58px] items-center justify-center rounded-lg border border-[#E2E5ED] dark:border-gray-700 text-[#788094] dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
             >
               <ChevronLeft size={21} />
             </button>
-            <span className="min-w-[138px] text-center text-[14px] font-semibold">
+            <span className="min-w-[138px] text-center text-[14px] font-semibold text-gray-900 dark:text-gray-100">
               {rangeLabel}
             </span>
             <button
               onClick={() => movePeriod(1)}
               aria-label="Следующий период"
-              className="flex h-11 w-[58px] items-center justify-center rounded-lg border border-[#E2E5ED] text-[#788094] hover:bg-gray-50"
+              className="flex h-11 w-[58px] items-center justify-center rounded-lg border border-[#E2E5ED] dark:border-gray-700 text-[#788094] dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
             >
               <ChevronRight size={21} />
             </button>
             <button
               onClick={() => setAnchorDate(new Date())}
-              className="ml-1 h-11 rounded-lg border border-[#E2E5ED] px-4 text-[14px] font-medium hover:bg-gray-50"
+              className="ml-1 h-11 rounded-lg border border-[#E2E5ED] dark:border-gray-700 px-4 text-[14px] font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
             >
               Сегодня
             </button>
@@ -139,7 +140,7 @@ export default function CalendarPage({
             <select
               value={assignee}
               onChange={(event) => setAssignee(event.target.value)}
-              className="h-11 rounded-lg border border-[#E2E5ED] bg-white px-3 text-[14px] outline-none"
+              className="h-11 rounded-lg border border-[#E2E5ED] dark:border-gray-700 bg-white dark:bg-[#20232B] px-3 text-[14px] text-gray-900 dark:text-gray-100 outline-none transition-colors"
             >
               <option value="">Исполнитель</option>
               {Object.entries(MEMBERS).map(([initials, member]) => (
@@ -151,7 +152,7 @@ export default function CalendarPage({
             <select
               value={priority}
               onChange={(event) => setPriority(event.target.value)}
-              className="h-11 rounded-lg border border-[#E2E5ED] bg-white px-3 text-[14px] outline-none"
+              className="h-11 rounded-lg border border-[#E2E5ED] dark:border-gray-700 bg-white dark:bg-[#20232B] px-3 text-[14px] text-gray-900 dark:text-gray-100 outline-none transition-colors"
             >
               <option value="">Приоритет</option>
               {Object.keys(PRIORITY_COLORS).map((value) => (
@@ -160,23 +161,23 @@ export default function CalendarPage({
                 </option>
               ))}
             </select>
-            <div className="flex h-11 items-center rounded-xl bg-[#F1F2F6] p-1">
+            <div className="flex h-11 items-center rounded-xl bg-[#F1F2F6] dark:bg-[#20232B] border border-transparent dark:border-gray-700 p-1 transition-colors">
               <button
                 onClick={() => setView("month")}
-                className={`h-9 rounded-lg px-5 text-[14px] ${
+                className={`h-9 rounded-lg px-5 text-[14px] transition-colors ${
                   view === "month"
-                    ? "bg-white text-[#6C59ED] shadow-sm"
-                    : "text-[#858B9B]"
+                    ? "bg-white dark:bg-gray-700 text-[#6C59ED] dark:text-violet-300 shadow-sm"
+                    : "text-[#858B9B] dark:text-gray-400"
                 }`}
               >
                 Месяц
               </button>
               <button
                 onClick={() => setView("week")}
-                className={`h-9 rounded-lg px-5 text-[14px] ${
+                className={`h-9 rounded-lg px-5 text-[14px] transition-colors ${
                   view === "week"
-                    ? "bg-white text-[#6C59ED] shadow-sm"
-                    : "text-[#858B9B]"
+                    ? "bg-white dark:bg-gray-700 text-[#6C59ED] dark:text-violet-300 shadow-sm"
+                    : "text-[#858B9B] dark:text-gray-400"
                 }`}
               >
                 Неделя
@@ -186,14 +187,14 @@ export default function CalendarPage({
         </div>
 
         <div
-          className={`grid grid-cols-7 overflow-hidden rounded-lg border border-[#E1E4EC] ${
+          className={`grid grid-cols-7 overflow-hidden rounded-lg border border-[#E1E4EC] dark:border-gray-700 transition-colors ${
             view === "week" ? "min-h-[610px]" : ""
           }`}
         >
           {["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"].map((day) => (
             <div
               key={day}
-              className="border-b border-r border-[#E5E7EE] bg-white px-3 py-4 text-[14px] text-[#858B9B]"
+              className="border-b border-r border-[#E5E7EE] dark:border-gray-700 bg-white dark:bg-[#20232B] px-3 py-4 text-[14px] text-[#858B9B] dark:text-gray-400 transition-colors"
             >
               {day}
             </div>
@@ -208,16 +209,18 @@ export default function CalendarPage({
             return (
               <div
                 key={dateKey(date)}
-                className={`min-h-[${view === "week" ? "550px" : "145px"}] border-b border-r border-[#E5E7EE] ${
-                  weekend ? "bg-[#F7F8FA]" : "bg-white"
-                } ${isToday(date) ? "bg-[#FAF9FF]" : ""} ${
-                  outsideMonth ? "text-[#B8BECA]" : ""
+                className={`border-b border-r border-[#E5E7EE] dark:border-gray-700 transition-colors ${
+                  weekend
+                    ? "bg-[#F7F8FA] dark:bg-[#1A1C23]"
+                    : "bg-white dark:bg-[#17191F]"
+                } ${isToday(date) ? "bg-[#FAF9FF] dark:bg-violet-900/10" : ""} ${
+                  outsideMonth ? "text-[#B8BECA] dark:text-gray-600" : ""
                 }`}
                 style={{ minHeight: view === "week" ? 550 : 145 }}
               >
                 <div className="flex h-[104px] flex-col px-3 pt-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-[13px] text-[#858B9B]">
+                    <span className="text-[13px] text-[#858B9B] dark:text-gray-400">
                       {view === "week" ? monthLabel(date) + " · " : ""}
                       {date.getDate()}
                     </span>
@@ -227,14 +230,14 @@ export default function CalendarPage({
                       </span>
                     )}
                   </div>
-                  <div className="mt-2 text-[13px] text-[#858B9B]">
+                  <div className="mt-2 text-[13px] text-[#858B9B] dark:text-gray-500">
                     {isToday(date)
                       ? "Сегодня"
                       : view === "week"
                         ? monthLabel(date)
                         : ""}
                   </div>
-                  <div className="mt-1 text-[13px] text-[#858B9B]">
+                  <div className="mt-1 text-[13px] text-[#858B9B] dark:text-gray-500">
                     {dayTasks.length
                       ? `${dayTasks.length} ${dayTasks.length === 1 ? "задача" : dayTasks.length < 5 ? "задачи" : "задач"}`
                       : view === "week" && weekend
@@ -257,9 +260,9 @@ export default function CalendarPage({
                           setSelectedTask(task);
                           onTaskClick?.(task);
                         }}
-                        className="block min-h-[143px] w-full rounded-md border border-[#E2E5ED] bg-white px-3 py-3 text-left shadow-[0_1px_2px_rgba(20,25,40,0.03)] transition hover:border-[#C9C2FF] hover:shadow-sm"
+                        className="block min-h-[143px] w-full rounded-md border border-[#E2E5ED] dark:border-gray-700 bg-white dark:bg-[#20232B] px-3 py-3 text-left shadow-[0_1px_2px_rgba(20,25,40,0.03)] transition hover:border-[#C9C2FF] dark:hover:border-violet-500 hover:shadow-sm"
                       >
-                        <div className="mb-2 text-[11px] tracking-[0.1px] text-[#858B9B]">
+                        <div className="mb-2 text-[11px] tracking-[0.1px] text-[#858B9B] dark:text-gray-500">
                           {task.id}
                         </div>
                         <div className="flex items-start gap-2">
@@ -270,7 +273,7 @@ export default function CalendarPage({
                                 PRIORITY_COLORS[task.priority] || "#9299AA",
                             }}
                           />
-                          <span className="line-clamp-2 text-[15px] leading-[22px] text-[#292D38]">
+                          <span className="line-clamp-2 text-[15px] leading-[22px] text-[#292D38] dark:text-gray-200">
                             {task.title}
                           </span>
                         </div>
@@ -284,7 +287,7 @@ export default function CalendarPage({
                           >
                             {task.assignee || "—"}
                           </span>
-                          <span className="truncate text-[12px] text-[#858B9B]">
+                          <span className="truncate text-[12px] text-[#858B9B] dark:text-gray-400">
                             {member.name}
                           </span>
                         </div>
@@ -292,7 +295,7 @@ export default function CalendarPage({
                     );
                   })}
                   {dayTasks.length > 3 && view === "month" && (
-                    <button className="text-[12px] font-medium text-[#6C59ED]">
+                    <button className="text-[12px] font-medium text-[#6C59ED] dark:text-violet-400 hover:underline">
                       + ещё {dayTasks.length - 3}
                     </button>
                   )}
@@ -302,7 +305,7 @@ export default function CalendarPage({
           })}
         </div>
 
-        <footer className="mt-5 flex flex-wrap items-center justify-between gap-3 text-[11px] text-[#858B9B]">
+        <footer className="mt-5 flex flex-wrap items-center justify-between gap-3 text-[11px] text-[#858B9B] dark:text-gray-500 transition-colors">
           <span>
             {filteredTasks.length} задач · {rangeLabel} · По дате дедлайна
           </span>
@@ -321,29 +324,40 @@ export default function CalendarPage({
         </footer>
       </section>
       {selectedTask && (
-        <aside className="relative min-h-full w-[360px] shrink-0 border-l border-[#E5E7EE] bg-white p-6">
-          <div className="mb-7 flex items-center justify-between text-[12px] text-[#858B9B]">
+        <aside className="relative min-h-full w-[360px] shrink-0 border-l border-[#E5E7EE] dark:border-gray-700 bg-white dark:bg-[#20232B] p-6 transition-colors">
+          <div className="mb-7 flex items-center justify-between text-[12px] text-[#858B9B] dark:text-gray-500">
             {selectedTask.id}
-            <button onClick={() => setSelectedTask(null)}>Закрыть</button>
+            <button
+              onClick={() => setSelectedTask(null)}
+              className="hover:text-gray-700 dark:hover:text-gray-300 transition-colors"
+            >
+              Закрыть
+            </button>
           </div>
-          <h2 className="text-xl font-semibold">{selectedTask.title}</h2>
-          <div className="mt-7 space-y-5 text-sm">
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
+            {selectedTask.title}
+          </h2>
+          <div className="mt-7 space-y-5 text-sm text-gray-700 dark:text-gray-300">
             <div className="flex justify-between">
-              <span className="text-[#858B9B]">Исполнитель</span>
+              <span className="text-[#858B9B] dark:text-gray-500">
+                Исполнитель
+              </span>
               {MEMBERS[selectedTask.assignee]?.name ||
                 selectedTask.assignee ||
                 "Не назначен"}
             </div>
             <div className="flex justify-between">
-              <span className="text-[#858B9B]">Приоритет</span>
+              <span className="text-[#858B9B] dark:text-gray-500">
+                Приоритет
+              </span>
               {selectedTask.priority || "—"}
             </div>
             <div className="flex justify-between">
-              <span className="text-[#858B9B]">Дедлайн</span>
+              <span className="text-[#858B9B] dark:text-gray-500">Дедлайн</span>
               {selectedTask.deadline || "—"}
             </div>
-            <hr />
-            <p className="leading-6 text-[#737B8D]">
+            <hr className="border-[#E5E7EE] dark:border-gray-700" />
+            <p className="leading-6 text-[#737B8D] dark:text-gray-400">
               {selectedTask.description || "Описание не добавлено."}
             </p>
           </div>

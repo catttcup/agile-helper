@@ -257,11 +257,11 @@ export default function BacklogPage({
           setDraggedId(null);
         }}
         onDragEnd={() => setDraggedId(null)}
-        className={`group grid grid-cols-[20px_20px_75px_minmax(0,1fr)_100px_50px_70px] items-center gap-2 border-b border-gray-100 px-3 py-3 text-sm hover:bg-violet-50/40 ${
+        className={`group grid grid-cols-[20px_20px_75px_minmax(0,1fr)_100px_50px_70px] items-center gap-2 border-b border-gray-100 dark:border-gray-800 px-3 py-3 text-sm hover:bg-violet-50/40 dark:hover:bg-gray-800/50 transition-colors ${
           draggedId === task.id ? "opacity-40" : ""
         }`}
       >
-        <span className="cursor-grab text-gray-300">⠿</span>
+        <span className="cursor-grab text-gray-300 dark:text-gray-600">⠿</span>
 
         <input
           type="checkbox"
@@ -285,14 +285,16 @@ export default function BacklogPage({
               return next;
             });
           }}
-          className="accent-violet-600"
+          className="accent-violet-600 dark:bg-[#20232B] dark:border-gray-600"
         />
 
-        <span className="text-xs text-gray-400">{task.id}</span>
+        <span className="text-xs text-gray-400 dark:text-gray-500">
+          {task.id}
+        </span>
 
         <button
           onClick={() => onOpenTask?.(task)}
-          className="truncate text-left text-gray-800 hover:text-violet-700"
+          className="truncate text-left text-gray-800 dark:text-gray-200 hover:text-violet-700 dark:hover:text-violet-400 transition-colors"
         >
           <span
             className="mr-2 inline-block h-2 w-2 rounded-full"
@@ -301,15 +303,17 @@ export default function BacklogPage({
           {task.title}
         </button>
 
-        <span className="truncate text-xs text-gray-500">
+        <span className="truncate text-xs text-gray-500 dark:text-gray-400">
           {task.labels?.[0] || "—"}
         </span>
 
-        <span className="text-xs text-gray-500">◇ {task.points || 0}</span>
+        <span className="text-xs text-gray-500 dark:text-gray-400">
+          ◇ {task.points || 0}
+        </span>
 
         <button
           onClick={() => startEditing(task)}
-          className="flex items-center justify-end gap-1 text-xs text-gray-400 hover:text-violet-600"
+          className="flex items-center justify-end gap-1 text-xs text-gray-400 dark:text-gray-500 hover:text-violet-600 dark:hover:text-violet-400 transition-colors"
         >
           {task.assignee || "—"}
           <MoreHorizontal size={14} />
@@ -319,11 +323,13 @@ export default function BacklogPage({
   }
 
   return (
-    <div className="min-h-full bg-white px-7 py-6">
+    <div className="min-h-full bg-white dark:bg-[#17191F] px-7 py-6 transition-colors">
       <div className="mb-6 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold text-gray-900">Бэклог</h1>
-          <span className="rounded bg-gray-100 px-2 py-1 text-xs text-gray-500">
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+            Бэклог
+          </h1>
+          <span className="rounded bg-gray-100 dark:bg-[#20232B] px-2 py-1 text-xs text-gray-500 dark:text-gray-400 border border-transparent dark:border-gray-700 transition-colors">
             {filteredTasks.length} задач · {totalPoints} SP
           </span>
         </div>
@@ -331,14 +337,14 @@ export default function BacklogPage({
         <div className="flex gap-2">
           <button
             onClick={() => setCreatingEpic(true)}
-            className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm hover:bg-gray-50"
+            className="flex items-center gap-2 rounded-lg border border-gray-200 dark:border-gray-700 px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
           >
             <Layers size={16} /> Новый эпик
           </button>
 
           <button
             onClick={() => openQuickCreate(activeEpic)}
-            className="flex items-center gap-2 rounded-lg bg-[#6c5ce7] px-4 py-2 text-sm font-medium text-white hover:bg-[#5a4bcf]"
+            className="flex items-center gap-2 rounded-lg bg-[#6c5ce7] px-4 py-2 text-sm font-medium text-white hover:bg-[#5a4bcf] transition-colors"
           >
             <Plus size={16} /> Создать задачу
           </button>
@@ -350,20 +356,20 @@ export default function BacklogPage({
           <div className="relative">
             <Search
               size={15}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
             />
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Поиск по задачам..."
-              className="w-64 rounded-lg border border-gray-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-violet-400"
+              className="w-64 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#20232B] py-2 pl-9 pr-3 text-sm text-gray-900 dark:text-gray-100 outline-none focus:border-violet-400 dark:focus:border-violet-500 transition-colors"
             />
           </div>
 
           <select
             value={assignee}
             onChange={(event) => setAssignee(event.target.value)}
-            className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
+            className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#20232B] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors"
           >
             <option value="">Исполнитель</option>
             {people.map((person) => (
@@ -374,7 +380,7 @@ export default function BacklogPage({
           <select
             value={priority}
             onChange={(event) => setPriority(event.target.value)}
-            className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
+            className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#20232B] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors"
           >
             <option value="">Приоритет</option>
             {["Высокий", "Средний", "Низкий"].map((item) => (
@@ -385,7 +391,7 @@ export default function BacklogPage({
           <select
             value={label}
             onChange={(event) => setLabel(event.target.value)}
-            className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
+            className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#20232B] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors"
           >
             <option value="">Метки</option>
             {labels.map((item) => (
@@ -397,26 +403,30 @@ export default function BacklogPage({
         <select
           value={groupBy}
           onChange={(event) => setGroupBy(event.target.value)}
-          className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
+          className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#20232B] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors"
         >
           <option value="epic">Группировать: эпик</option>
           <option value="status">Группировать: статус</option>
         </select>
       </div>
 
-      <div className="mb-5 flex items-center justify-between rounded-xl bg-gray-50 px-4 py-4">
+      <div className="mb-5 flex items-center justify-between rounded-xl bg-gray-50 dark:bg-[#20232B] px-4 py-4 border border-transparent dark:border-gray-700 transition-colors">
         <div className="flex items-center gap-3">
           <span className="text-violet-500">◉</span>
-          <strong className="text-sm">Спринт 1</strong>
-          <span className="text-xs text-emerald-600">Активен</span>
-          <span className="text-xs text-gray-400">
+          <strong className="text-sm text-gray-900 dark:text-white">
+            Спринт 1
+          </strong>
+          <span className="text-xs text-emerald-600 dark:text-emerald-400">
+            Активен
+          </span>
+          <span className="text-xs text-gray-400 dark:text-gray-500">
             {filteredTasks.filter((task) => task.sprintId === "1").length} задач
           </span>
         </div>
 
         <button
           onClick={() => navigate("/")}
-          className="text-sm text-violet-500 hover:text-violet-700"
+          className="text-sm text-violet-500 dark:text-violet-400 hover:text-violet-700 dark:hover:text-violet-300 transition-colors"
         >
           Открыть доску →
         </button>
@@ -428,7 +438,7 @@ export default function BacklogPage({
 
           return (
             <section key={group.id} className="mb-3">
-              <div className="flex items-center gap-2 rounded-lg bg-gray-50 px-3 py-3">
+              <div className="flex items-center gap-2 rounded-lg bg-gray-50 dark:bg-[#20232B] px-3 py-3 border border-transparent dark:border-gray-700 transition-colors">
                 <button
                   onClick={() =>
                     setCollapsed((previous) => ({
@@ -436,7 +446,7 @@ export default function BacklogPage({
                       [group.id]: !previous[group.id],
                     }))
                   }
-                  className="text-gray-400"
+                  className="text-gray-400 dark:text-gray-500"
                 >
                   {isCollapsed ? (
                     <ChevronRight size={16} />
@@ -447,9 +457,11 @@ export default function BacklogPage({
 
                 <Layers size={14} className="text-violet-500" />
 
-                <strong className="text-xs text-gray-800">{group.title}</strong>
+                <strong className="text-xs text-gray-800 dark:text-gray-200">
+                  {group.title}
+                </strong>
 
-                <span className="text-xs text-gray-400">
+                <span className="text-xs text-gray-400 dark:text-gray-500">
                   {group.tasks.length} задач ·{" "}
                   {group.tasks.reduce(
                     (sum, task) => sum + Number(task.points || 0),
@@ -461,7 +473,7 @@ export default function BacklogPage({
                 <div className="ml-auto flex items-center gap-3">
                   <button
                     onClick={() => openQuickCreate(group.id)}
-                    className="text-gray-400 hover:text-violet-600"
+                    className="text-gray-400 dark:text-gray-500 hover:text-violet-600 dark:hover:text-violet-400 transition-colors"
                     title="Добавить задачу"
                   >
                     <Plus size={15} />
@@ -482,10 +494,10 @@ export default function BacklogPage({
       </div>
 
       {(creating || editing) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 dark:bg-black/60 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#20232B] p-6 shadow-xl border border-transparent dark:border-gray-700 transition-colors">
             <div className="mb-5 flex items-center justify-between">
-              <h2 className="text-lg font-semibold">
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
                 {editing ? "Редактировать задачу" : "Новая задача"}
               </h2>
               <button
@@ -493,6 +505,7 @@ export default function BacklogPage({
                   setCreating(false);
                   setEditing(null);
                 }}
+                className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
               >
                 <X size={20} />
               </button>
@@ -509,7 +522,7 @@ export default function BacklogPage({
                   }))
                 }
                 placeholder="Название задачи"
-                className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1A1C23] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors outline-none focus:border-violet-400"
               />
 
               <textarea
@@ -522,14 +535,14 @@ export default function BacklogPage({
                 }
                 placeholder="Описание"
                 rows={3}
-                className="resize-none rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                className="resize-none rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1A1C23] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors outline-none focus:border-violet-400"
               />
 
               <div className="grid grid-cols-2 gap-3">
                 <select
                   value={activeEpic}
                   onChange={(event) => setActiveEpic(event.target.value)}
-                  className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                  className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1A1C23] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors"
                 >
                   {epics.map((epic) => (
                     <option key={epic.id} value={epic.id}>
@@ -546,7 +559,7 @@ export default function BacklogPage({
                       priority: event.target.value,
                     }))
                   }
-                  className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                  className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1A1C23] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors"
                 >
                   {["Высокий", "Средний", "Низкий"].map((item) => (
                     <option key={item}>{item}</option>
@@ -564,7 +577,7 @@ export default function BacklogPage({
                     }))
                   }
                   placeholder="Story Points"
-                  className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                  className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1A1C23] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors outline-none focus:border-violet-400"
                 />
 
                 <input
@@ -576,7 +589,7 @@ export default function BacklogPage({
                     }))
                   }
                   placeholder="Исполнитель"
-                  className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                  className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1A1C23] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors outline-none focus:border-violet-400"
                 />
 
                 <input
@@ -588,7 +601,7 @@ export default function BacklogPage({
                       deadline: event.target.value,
                     }))
                   }
-                  className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                  className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1A1C23] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors outline-none focus:border-violet-400 dark:[color-scheme:dark]"
                 />
 
                 <input
@@ -600,7 +613,7 @@ export default function BacklogPage({
                     }))
                   }
                   placeholder="Спринт"
-                  className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                  className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1A1C23] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors outline-none focus:border-violet-400"
                 />
               </div>
 
@@ -616,7 +629,7 @@ export default function BacklogPage({
                   }))
                 }
                 placeholder="Метки через запятую"
-                className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
+                className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1A1C23] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors outline-none focus:border-violet-400"
               />
 
               <div className="flex justify-end gap-2 pt-2">
@@ -625,7 +638,7 @@ export default function BacklogPage({
                     setCreating(false);
                     setEditing(null);
                   }}
-                  className="rounded-lg border border-gray-200 px-4 py-2 text-sm"
+                  className="rounded-lg border border-gray-200 dark:border-gray-600 px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
                 >
                   Отмена
                 </button>
@@ -633,7 +646,7 @@ export default function BacklogPage({
                 <button
                   onClick={editing ? saveTask : createTask}
                   disabled={!form.title.trim()}
-                  className="rounded-lg bg-[#6c5ce7] px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+                  className="rounded-lg bg-[#6c5ce7] px-4 py-2 text-sm font-medium text-white disabled:opacity-40 hover:bg-[#5a4bcf] transition-colors"
                 >
                   {editing ? "Сохранить" : "Создать задачу"}
                 </button>
@@ -644,9 +657,11 @@ export default function BacklogPage({
       )}
 
       {creatingEpic && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
-            <h2 className="mb-4 text-lg font-semibold">Новый эпик</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 dark:bg-black/60 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#20232B] p-6 shadow-xl border border-transparent dark:border-gray-700 transition-colors">
+            <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
+              Новый эпик
+            </h2>
             <input
               autoFocus
               value={epicName}
@@ -655,19 +670,19 @@ export default function BacklogPage({
                 if (event.key === "Enter") createEpic();
               }}
               placeholder="Название эпика"
-              className="mb-4 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
+              className="mb-4 w-full rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1A1C23] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors outline-none focus:border-violet-400"
             />
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setCreatingEpic(false)}
-                className="rounded-lg border border-gray-200 px-4 py-2 text-sm"
+                className="rounded-lg border border-gray-200 dark:border-gray-600 px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
               >
                 Отмена
               </button>
               <button
                 onClick={createEpic}
                 disabled={!epicName.trim()}
-                className="rounded-lg bg-[#6c5ce7] px-4 py-2 text-sm text-white disabled:opacity-40"
+                className="rounded-lg bg-[#6c5ce7] px-4 py-2 text-sm text-white disabled:opacity-40 hover:bg-[#5a4bcf] transition-colors"
               >
                 Создать эпик
               </button>

@@ -74,3 +74,8 @@ export function clearSession() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(SESSION_KEY);
 }
+export async function getCurrentUser() {
+  const token = getToken();
+  if (!token) throw new Error("Нет токена");
+  return await apiRequest("/api/users/me", { token });
+}

@@ -1,55 +1,73 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getSession, clearSession } from "../services/authService";
-import {
-  createProject,
-  getProjects,
-  selectProject,
-  toggleProjectFavorite,
-} from "../services/projectsService";
+import { createProject, getProjects } from "../services/projectsService";
 
 export default function ProjectsPage() {
   const navigate = useNavigate();
   const session = getSession();
-  const [projects, setProjects] = useState(getProjects);
+  const [projects, setProjects] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [showCreate, setShowCreate] = useState(projects.length === 0);
+  const [showCreate, setShowCreate] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState("");
-  const filtered = useMemo(
-    () =>
-      projects.filter((p) =>
-        p.name.toLowerCase().includes(search.toLowerCase()),
-      ),
-    [projects, search],
+
+  // Загрузка проектов с бэкенда
+  useEffect(() => {
+    async function load() {
+      try {
+        const data = await getProjects();
+        setProjects(data || []);
+        if (data.length === 0) setShowCreate(true);
+      } catch (err) {
+        console.error("Ошибка загрузки проектов", err);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    load();
+  }, []);
+
+  const filtered = projects.filter((p) =>
+    p.name.toLowerCase().includes(search.toLowerCase()),
   );
-  function create(e) {
+
+  async function create(e) {
     e.preventDefault();
     setError("");
     try {
-      const p = createProject({ name, description });
-      setProjects(getProjects());
+      const p = await createProject({ name, description });
+      setProjects((prev) => [...prev, p]);
       setName("");
       setDescription("");
       setShowCreate(false);
-      selectProject(p);
+      localStorage.setItem("agile-helper-selected-project", JSON.stringify(p));
       navigate("/");
     } catch (err) {
       setError(err.message);
     }
   }
+
   function open(p) {
-    selectProject(p);
+    localStorage.setItem("agile-helper-selected-project", JSON.stringify(p));
     navigate("/");
   }
-  function favorite(id) {
-    setProjects(toggleProjectFavorite(id));
-  }
+
   function logout() {
     clearSession();
     navigate("/login", { replace: true });
   }
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-[#f7f8fc] dark:bg-[#17191F] grid place-items-center text-gray-500">
+        Загрузка проектов...
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#f7f8fc] dark:bg-[#17191F] px-5 py-8 sm:px-8 lg:px-12 transition-colors">
       <div className="mx-auto max-w-5xl">
@@ -86,45 +104,49 @@ export default function ProjectsPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="⌕　Найти проект..."
-            className="mt-5 h-12 w-full rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1A1C23] px-4 text-gray-900 dark:text-gray-100 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100 dark:focus:ring-violet-900/30 transition-colors"
+            className="mt-5 h-12 w-full rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1A1C23] px-4 text-gray-900 dark:text-gray-100 outline-none focus:border-violet-500 transition-colors"
           />
-          <div className="mt-8">
-            <p className="mb-4 text-sm font-medium uppercase tracking-wide text-gray-400 dark:text-gray-500">
-              Избранное
-            </p>
-            <div className="space-y-3">
-              {filtered
-                .filter((p) => p.isFavorite)
-                .map((p) => (
-                  <ProjectCard
-                    key={p.id}
-                    project={p}
-                    open={open}
-                    favorite={favorite}
-                  />
-                ))}
-              {filtered.every((p) => !p.isFavorite) && (
-                <p className="text-sm text-gray-400 dark:text-gray-500">
-                  Пока нет избранных проектов.
-                </p>
-              )}
-            </div>
-          </div>
           <div className="mt-8">
             <p className="mb-4 text-sm font-medium uppercase tracking-wide text-gray-400 dark:text-gray-500">
               Все проекты
             </p>
             <div className="space-y-3">
               {filtered.map((p) => (
-                <ProjectCard
-                  key={p.id}
-                  project={p}
-                  open={open}
-                  favorite={favorite}
-                />
+                <div
+                  key={p.project_id}
+                  className="group flex flex-col gap-3 rounded-xl bg-gray-50 dark:bg-[#1A1C23] p-4 transition hover:bg-violet-50 dark:hover:bg-violet-900/20 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                >
+                  <button
+                    onClick={() => open(p)}
+                    className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                  >
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-white text-gray-700 dark:bg-[#20232B] dark:text-gray-300">
+                      ◇
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium text-gray-900 dark:text-gray-200">
+                        {p.name}
+                      </span>
+                      <span className="mt-1 block text-sm text-gray-500 dark:text-gray-400">
+                        {p.taskCount ?? 0} задач · {p.memberCount ?? 1} участник
+                      </span>
+                      {p.description && (
+                        <span className="mt-1 block truncate text-xs text-gray-400 dark:text-gray-500">
+                          {p.description}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                  <button
+                    onClick={() => open(p)}
+                    className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#20232B] px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:border-violet-300 transition-colors"
+                  >
+                    Открыть →
+                  </button>
+                </div>
               ))}
               {!filtered.length && (
-                <p className="rounded-xl bg-gray-50 dark:bg-[#1A1C23] p-5 text-sm text-gray-500 dark:text-gray-400 transition-colors">
+                <p className="rounded-xl bg-gray-50 dark:bg-[#1A1C23] p-5 text-sm text-gray-500 dark:text-gray-400">
                   Проекты не найдены. Создайте новый.
                 </p>
               )}
@@ -132,10 +154,9 @@ export default function ProjectsPage() {
           </div>
           <button
             onClick={() => setShowCreate((v) => !v)}
-            className="mt-7 flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-gray-200 dark:border-gray-600 font-medium text-gray-800 dark:text-gray-200 hover:border-violet-300 dark:hover:border-violet-700 hover:bg-violet-50 dark:hover:bg-violet-900/20 transition-colors"
+            className="mt-7 flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-gray-200 dark:border-gray-600 font-medium text-gray-800 dark:text-gray-200 hover:border-violet-300 transition-colors"
           >
-            <span className="text-xl text-gray-500 dark:text-gray-400">＋</span>
-            Создать проект
+            <span className="text-xl text-gray-500">＋</span>Создать проект
           </button>
           {showCreate && (
             <form
@@ -148,7 +169,6 @@ export default function ProjectsPage() {
               <label className="mt-4 block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Название проекта
                 <input
-                  autoFocus
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -158,7 +178,7 @@ export default function ProjectsPage() {
               </label>
               <label className="mt-4 block text-sm font-medium text-gray-700 dark:text-gray-300">
                 Описание{" "}
-                <span className="font-normal text-gray-400 dark:text-gray-500">
+                <span className="font-normal text-gray-400">
                   (необязательно)
                 </span>
                 <textarea
@@ -178,7 +198,7 @@ export default function ProjectsPage() {
                 <button
                   type="button"
                   onClick={() => setShowCreate(false)}
-                  className="rounded-lg px-4 py-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
+                  className="rounded-lg px-4 py-2 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 transition-colors"
                 >
                   Отмена
                 </button>
@@ -192,54 +212,6 @@ export default function ProjectsPage() {
             </form>
           )}
         </section>
-        <p className="mt-5 text-center text-xs text-gray-400 dark:text-gray-500">
-          Проекты и сессия пока сохраняются локально на этом устройстве.
-        </p>
-      </div>
-    </div>
-  );
-}
-
-function ProjectCard({ project, open, favorite }) {
-  return (
-    <div className="group flex flex-col gap-3 rounded-xl bg-gray-50 dark:bg-[#1A1C23] p-4 transition hover:bg-violet-50 dark:hover:bg-violet-900/20 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-      <button
-        onClick={() => open(project)}
-        className="flex min-w-0 flex-1 items-center gap-3 text-left"
-      >
-        <span
-          className={`grid h-10 w-10 shrink-0 place-items-center rounded-lg transition-colors ${project.isFavorite ? "bg-violet-100 text-violet-600 dark:bg-violet-900/40 dark:text-violet-300" : "bg-white text-gray-700 dark:bg-[#20232B] dark:text-gray-300"}`}
-        >
-          ◇
-        </span>
-        <span className="min-w-0">
-          <span className="block truncate font-medium text-gray-900 dark:text-gray-200">
-            {project.name}
-          </span>
-          <span className="mt-1 block text-sm text-gray-500 dark:text-gray-400">
-            {project.taskCount ?? 0} задач · {project.memberCount ?? 1} участник
-          </span>
-          {project.description && (
-            <span className="mt-1 block truncate text-xs text-gray-400 dark:text-gray-500">
-              {project.description}
-            </span>
-          )}
-        </span>
-      </button>
-      <div className="flex items-center gap-2 self-end sm:self-auto">
-        <button
-          title="Избранное"
-          onClick={() => favorite(project.id)}
-          className="rounded-lg px-3 py-2 text-lg text-gray-400 dark:text-gray-500 hover:bg-white dark:hover:bg-[#20232B] hover:text-violet-600 dark:hover:text-violet-400 transition-colors"
-        >
-          {project.isFavorite ? "★" : "☆"}
-        </button>
-        <button
-          onClick={() => open(project)}
-          className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#20232B] px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:border-violet-300 dark:hover:border-violet-700 hover:text-violet-700 dark:hover:text-violet-400 transition-colors"
-        >
-          Открыть →
-        </button>
       </div>
     </div>
   );

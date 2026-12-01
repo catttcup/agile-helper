@@ -1,29 +1,41 @@
-const PROJECTS_KEY = "agile-helper-projects";
+import { apiRequest } from "../api/api";
+import { getToken } from "./authService";
+
 const SELECTED_PROJECT_KEY = "agile-helper-selected-project";
 
-export function getProjects() {
-  try { return JSON.parse(localStorage.getItem(PROJECTS_KEY) || "[]"); }
-  catch { return []; }
+// 1. Получить все проекты с бэкенда
+export async function getProjects() {
+  const token = getToken();
+  return await apiRequest("/api/projects", { token });
 }
-export function createProject({ name, description = "" }) {
+
+export async function createProject({ name, description = "" }) {
   const cleanName = name.trim();
   if (!cleanName) throw new Error("Введите название проекта.");
-  const project = {
-    id: `project-${Date.now()}`, name: cleanName, description: description.trim(),
-    isFavorite: false, createdAt: new Date().toISOString(), taskCount: 0, memberCount: 1
-  };
-  localStorage.setItem(PROJECTS_KEY, JSON.stringify([project, ...getProjects()]));
-  return project;
+
+  const token = getToken();
+  return await apiRequest("/api/projects", {
+    method: "POST",
+    token,
+    body: { name: cleanName, description: description.trim() },
+  });
 }
+
 export function toggleProjectFavorite(id) {
-  const updated = getProjects().map((p) => p.id === id ? { ...p, isFavorite: !p.isFavorite } : p);
-  localStorage.setItem(PROJECTS_KEY, JSON.stringify(updated));
-  return updated;
+  // В будущем здесь будет PATCH /api/projects/{id}/favorite
+  // Пока просто возвращаем то, что есть (или можно оставить локально)
+  console.warn("toggleProjectFavorite: эндпоинт на бэкенде пока не реализован");
+  return []; 
 }
+
 export function selectProject(project) {
   localStorage.setItem(SELECTED_PROJECT_KEY, JSON.stringify(project));
 }
+
 export function getSelectedProject() {
-  try { return JSON.parse(localStorage.getItem(SELECTED_PROJECT_KEY) || "null"); }
-  catch { return null; }
+  try {
+    return JSON.parse(localStorage.getItem(SELECTED_PROJECT_KEY) || "null");
+  } catch {
+    return null;
+  }
 }

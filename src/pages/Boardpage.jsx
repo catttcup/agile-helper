@@ -98,7 +98,13 @@ export default function BoardPage({
   const handleCreateTask = async (taskData, columnId) => {
     try {
       const token = getToken();
-      const status = columnId === "inProgress" ? "in_progress" : columnId;
+      const statusMap = {
+        todo: "todo",
+        inProgress: "inProgress",
+        review: "review",
+        done: "done",
+      };
+      const status = statusMap[columnId] || "todo";
 
       await apiRequest("/api/tasks", {
         method: "POST",
@@ -106,16 +112,26 @@ export default function BoardPage({
         body: {
           title: taskData.title,
           description: taskData.description || "",
-          status,
+          status: status,
+
+          story_points: Number(taskData.points) || 0,
           priority: taskData.priority,
-          points: Number(taskData.points) || 0,
-          assignee: taskData.assignee,
-          deadline: taskData.deadline || null,
-          sprint_id: currentSprint,
+          due_date: taskData.deadline || null,
+
+          user_id: null,
+
+          sprint_id: Number(currentSprint) || null,
+
+          // В бэкенде Иры нет поля для колонки при создании задачи
+          // (оно есть в модели, но не в TaskCreate, и мы не знаем ID колонки).
+          // Пока оставляем без этого поля.
         },
       });
 
-      if (onRefreshTasks) await onRefreshTasks();
+      // 3. Перезапрашиваем задачи с бэкенда, чтобы доска обновилась
+      if (onRefreshTasks) {
+        await onRefreshTasks();
+      }
     } catch (err) {
       console.error("Не удалось создать задачу", err);
       alert("Ошибка: " + err.message);

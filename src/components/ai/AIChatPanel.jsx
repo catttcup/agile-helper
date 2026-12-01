@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Sparkles, X } from "lucide-react";
+import { Sparkles, X, ThumbsUp, ThumbsDown } from "lucide-react";
 import { apiRequest } from "../../api/api";
 import { getToken } from "../../services/authService";
 
@@ -14,16 +14,18 @@ export default function AIChatPanel({
   const [isTyping, setIsTyping] = useState(false);
   const [subtasks, setSubtasks] = useState([]);
   const [isApplying, setIsApplying] = useState(false);
+  const [feedback, setFeedback] = useState({});
 
   useEffect(() => {
     if (isOpen) {
       setSubtasks([]);
+      setFeedback({});
       if (contextTask) {
         setMessages([
           {
             id: Date.now(),
             role: "assistant",
-            text: `Я вижу, вы открыли задачу "${contextTask.title}". Чем я могу помочь? Могу сгенерировать описание, разбить на подзадачи или оценить сложность.`,
+            text: `Я вижу, вы открыли задачу "${contextTask.title}". Чем я могу помочь?`,
           },
         ]);
       } else {
@@ -40,9 +42,22 @@ export default function AIChatPanel({
 
   if (!isOpen) return null;
 
+  const handleFeedback = async (messageId, rating) => {
+    try {
+      const token = getToken();
+      await apiRequest("/api/assistant/feedback", {
+        method: "POST",
+        token,
+        body: { message_id: messageId, rating },
+      });
+      setFeedback((prev) => ({ ...prev, [messageId]: rating }));
+    } catch (err) {
+      console.error("Ошибка фидбека", err);
+    }
+  };
+
   const handleSend = async (text) => {
     if (!text.trim()) return;
-
     const userMessage = { id: Date.now(), role: "user", text };
     setMessages((prev) => [...prev, userMessage]);
     setInput("");
@@ -61,7 +76,6 @@ export default function AIChatPanel({
       });
 
       const aiSubtasks = response.subtasks || [];
-
       setSubtasks(
         aiSubtasks.map((st, idx) => ({
           ...st,
@@ -75,9 +89,8 @@ export default function AIChatPanel({
         {
           id: Date.now() + 1,
           role: "assistant",
-          text:
-            response.message ||
-            "Я разбил задачу на подзадачи. Отметьте нужные и нажмите «Применить».",
+          text: response.message || "Вот подзадачи.",
+          message_id: response.message_id || null,
         },
       ]);
     } catch (error) {
@@ -102,10 +115,7 @@ export default function AIChatPanel({
 
   const handleApplySubtasks = async () => {
     const selected = subtasks.filter((st) => st.checked);
-    if (selected.length === 0) {
-      alert("Выберите хотя бы одну подзадачу");
-      return;
-    }
+    if (selected.length === 0) return alert("Выберите хотя бы одну подзадачу");
 
     setIsApplying(true);
     try {
@@ -113,24 +123,18 @@ export default function AIChatPanel({
       await apiRequest("/api/tasks/bulk", {
         method: "POST",
         token,
-        body: {
-          tasks: selected.map(({ checked, ...rest }) => rest),
-        },
+        body: { tasks: selected.map(({ checked, ...rest }) => rest) },
       });
-
       setMessages((prev) => [
         ...prev,
         {
           id: Date.now(),
           role: "assistant",
-          text: `✅ Создано подзадач: ${selected.length}. Доска обновлена.`,
+          text: `✅ Создано подзадач: ${selected.length}.`,
         },
       ]);
       setSubtasks([]);
-
-      if (onTasksUpdated) {
-        onTasksUpdated();
-      }
+      if (onTasksUpdated) onTasksUpdated();
     } catch (error) {
       alert(`Ошибка применения: ${error.message}`);
     } finally {
@@ -145,12 +149,12 @@ export default function AIChatPanel({
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       <div
-        className="absolute inset-0 bg-black/20 dark:bg-black/60 transition-colors"
+        className="absolute inset-0 bg-black/20 dark:bg-black/60"
         onClick={onClose}
-      ></div>
-
-      <div className="relative w-[450px] max-w-full bg-white dark:bg-[#1C1F26] h-full shadow-2xl flex flex-col animate-slide-in transition-colors">
-        <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700 bg-[#f8f9fa] dark:bg-[#20232B] transition-colors">
+      />
+      <div className="relative w-[450px] max-w-full bg-white dark:bg-[#1C1F26] h-full shadow-2xl flex flex-col animate-slide-in">
+        {/* Шапка */}
+        <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700 bg-[#f8f9fa] dark:bg-[#20232B]">
           <div className="flex flex-col">
             <div className="flex items-center gap-2">
               <Sparkles
@@ -169,13 +173,14 @@ export default function AIChatPanel({
           </div>
           <button
             onClick={onClose}
-            className="text-gray-400 dark:text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-colors"
+            className="text-gray-400 hover:text-gray-700 p-1 hover:bg-gray-100 rounded"
           >
             <X size={20} />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4 bg-white dark:bg-[#1C1F26] transition-colors">
+        {/* Лента */}
+        <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4 bg-white dark:bg-[#1C1F26]">
           {messages.map((msg) => (
             <div
               key={msg.id}
@@ -192,6 +197,34 @@ export default function AIChatPanel({
                   {msg.text}
                 </div>
 
+                {/* Кнопки фидбека */}
+                {msg.role === "assistant" && msg.message_id && (
+                  <div className="flex gap-2 mt-2">
+                    <button
+                      onClick={() => handleFeedback(msg.message_id, "useful")}
+                      className={`p-1.5 rounded-md transition-colors ${
+                        feedback[msg.message_id] === "useful"
+                          ? "bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400"
+                          : "text-gray-400 hover:text-green-600 dark:hover:text-green-400"
+                      }`}
+                    >
+                      <ThumbsUp size={14} />
+                    </button>
+                    <button
+                      onClick={() =>
+                        handleFeedback(msg.message_id, "not_useful")
+                      }
+                      className={`p-1.5 rounded-md transition-colors ${
+                        feedback[msg.message_id] === "not_useful"
+                          ? "bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400"
+                          : "text-gray-400 hover:text-red-600 dark:hover:text-red-400"
+                      }`}
+                    >
+                      <ThumbsDown size={14} />
+                    </button>
+                  </div>
+                )}
+
                 {/* Карточки подзадач */}
                 {msg.role === "assistant" &&
                   subtasks.length > 0 &&
@@ -200,7 +233,7 @@ export default function AIChatPanel({
                       {subtasks.map((st) => (
                         <label
                           key={st.id}
-                          className="flex items-start gap-2 p-2.5 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-[#20232B] cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                          className="flex items-start gap-2 p-2.5 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-[#20232B] cursor-pointer"
                         >
                           <input
                             type="checkbox"
@@ -213,7 +246,7 @@ export default function AIChatPanel({
                               {st.title}
                             </div>
                             {st.description && (
-                              <div className="text-gray-500 dark:text-gray-400 text-xs mt-0.5">
+                              <div className="text-gray-500 text-xs mt-0.5">
                                 {st.description}
                               </div>
                             )}
@@ -223,7 +256,7 @@ export default function AIChatPanel({
                       <button
                         onClick={handleApplySubtasks}
                         disabled={isApplying}
-                        className="w-full py-2 bg-[#6c5ce7] text-white rounded-lg text-sm font-medium hover:bg-[#5a4bcf] disabled:opacity-50 transition-colors"
+                        className="w-full py-2 bg-[#6c5ce7] text-white rounded-lg text-sm font-medium hover:bg-[#5a4bcf] disabled:opacity-50"
                       >
                         {isApplying
                           ? "Применяю..."
@@ -237,7 +270,7 @@ export default function AIChatPanel({
 
           {isTyping && (
             <div className="flex justify-start">
-              <div className="bg-gray-100 dark:bg-[#20232B] text-gray-500 dark:text-gray-400 rounded-2xl rounded-bl-sm px-4 py-3 text-sm flex gap-1 transition-colors">
+              <div className="bg-gray-100 dark:bg-[#20232B] text-gray-500 rounded-2xl rounded-bl-sm px-4 py-3 text-sm flex gap-1">
                 <span className="animate-bounce">●</span>
                 <span className="animate-bounce delay-100">●</span>
                 <span className="animate-bounce delay-200">●</span>
@@ -246,22 +279,24 @@ export default function AIChatPanel({
           )}
         </div>
 
-        <div className="p-3 border-t border-gray-100 dark:border-gray-700 bg-white dark:bg-[#1C1F26] flex gap-2 overflow-x-auto transition-colors">
+        {/* Быстрые действия */}
+        <div className="p-3 border-t border-gray-100 dark:border-gray-700 bg-white dark:bg-[#1C1F26] flex gap-2 overflow-x-auto">
           <button
             onClick={() => handleSend("Сгенерируй описание для задачи")}
-            className="shrink-0 px-3 py-1.5 border border-gray-200 dark:border-gray-600 rounded-full text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+            className="shrink-0 px-3 py-1.5 border border-gray-200 dark:border-gray-600 rounded-full text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-50"
           >
             Сгенерировать описание
           </button>
           <button
             onClick={() => handleSend("Разбей задачу на подзадачи")}
-            className="shrink-0 px-3 py-1.5 border border-gray-200 dark:border-gray-600 rounded-full text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+            className="shrink-0 px-3 py-1.5 border border-gray-200 dark:border-gray-600 rounded-full text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-50"
           >
             Разбить на подзадачи
           </button>
         </div>
 
-        <div className="p-4 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-[#1C1F26] transition-colors">
+        {/* Инпут */}
+        <div className="p-4 border-t border-gray-200 dark:border-gray-700 bg-white dark:bg-[#1C1F26]">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -274,11 +309,11 @@ export default function AIChatPanel({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Спросите что-нибудь..."
-              className="flex-1 px-4 py-2 bg-gray-50 dark:bg-[#20232B] border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-gray-100 rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-[#6c5ce7] transition-colors"
+              className="flex-1 px-4 py-2 bg-gray-50 dark:bg-[#20232B] border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-gray-100 rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-[#6c5ce7]"
             />
             <button
               type="submit"
-              className="p-2 bg-[#6c5ce7] text-white rounded-full hover:bg-[#5a4bcf] transition-colors flex items-center justify-center"
+              className="p-2 bg-[#6c5ce7] text-white rounded-full hover:bg-[#5a4bcf]"
             >
               <svg
                 width="16"

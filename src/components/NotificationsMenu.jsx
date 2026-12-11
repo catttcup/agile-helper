@@ -3,7 +3,6 @@ import { Bell } from "lucide-react";
 
 export default function NotificationsMenu() {
   const [isOpen, setIsOpen] = useState(false);
-  // 👇 Новое состояние: есть ли непрочитанные
   const [hasUnread, setHasUnread] = useState(true);
   const menuRef = useRef(null);
 
@@ -21,7 +20,8 @@ export default function NotificationsMenu() {
     {
       id: 1,
       user: "МС",
-      userColor: "bg-green-100 text-green-700",
+      userColor:
+        "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
       title: "Мария упомянула вас",
       text: "«Макеты обновила. @Анна, посмотри счётчик»",
       task: "PLT-124",
@@ -30,7 +30,8 @@ export default function NotificationsMenu() {
     {
       id: 2,
       user: "ДК",
-      userColor: "bg-orange-100 text-orange-700",
+      userColor:
+        "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400",
       title: "Задача ждёт проверки",
       text: "Покрыть API проектов тестами",
       task: "PLT-122",
@@ -39,7 +40,8 @@ export default function NotificationsMenu() {
     {
       id: 3,
       user: "АК",
-      userColor: "bg-indigo-100 text-indigo-700",
+      userColor:
+        "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300",
       title: "Скоро срок задачи",
       text: "Реализовать фильтры на доске",
       task: "PLT-124 · до 16 октября",
@@ -47,38 +49,32 @@ export default function NotificationsMenu() {
     },
   ];
 
-  // 👇 Обработчик клика по колокольчику
   const handleBellClick = () => {
     setIsOpen(!isOpen);
-    if (!isOpen) {
-      // Если открываем меню — убираем красную точку
-      setHasUnread(false);
-    }
+    if (!isOpen) setHasUnread(false);
   };
 
   return (
     <div className="relative" ref={menuRef}>
-      {/* Кнопка колокольчика */}
       <button
-        onClick={handleBellClick} // <-- Используем новую функцию
-        className="text-gray-500 hover:text-gray-700 p-1.5 hover:bg-gray-100 rounded-md transition-colors relative"
+        onClick={handleBellClick}
+        className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors relative"
       >
         <Bell size={20} />
-
-        {/* 👇 Показываем точку ТОЛЬКО если есть непрочитанные */}
         {hasUnread && (
-          <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full border border-white"></span>
+          <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full border border-white dark:border-[#1C1F26]"></span>
         )}
       </button>
 
-      {/* Выпадающее окно */}
       {isOpen && (
-        <div className="absolute right-0 top-full mt-2 w-80 bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden z-50 animate-slide-up">
-          <div className="p-4 border-b border-gray-100 flex items-center justify-between">
-            <h3 className="font-bold text-gray-900">Уведомления · 3</h3>
+        <div className="absolute right-0 top-full mt-2 w-80 bg-white dark:bg-[#20232B] border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl overflow-hidden z-50 animate-slide-up transition-colors">
+          <div className="p-4 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
+            <h3 className="font-bold text-gray-900 dark:text-white">
+              Уведомления · 3
+            </h3>
             <button
               onClick={() => setHasUnread(false)}
-              className="text-xs text-gray-400 hover:text-indigo-600 transition-colors"
+              className="text-xs text-gray-400 dark:text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
             >
               Прочитать все
             </button>
@@ -88,7 +84,7 @@ export default function NotificationsMenu() {
             {notifications.map((notif) => (
               <div
                 key={notif.id}
-                className="p-3 border-b border-gray-50 hover:bg-gray-50 transition-colors flex gap-3 cursor-pointer"
+                className="p-3 border-b border-gray-50 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors flex gap-3 cursor-pointer"
               >
                 <div
                   className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${notif.userColor}`}
@@ -96,13 +92,13 @@ export default function NotificationsMenu() {
                   {notif.user}
                 </div>
                 <div className="flex flex-col gap-0.5">
-                  <span className="text-sm font-medium text-gray-900">
+                  <span className="text-sm font-medium text-gray-900 dark:text-gray-200">
                     {notif.title}
                   </span>
-                  <span className="text-xs text-gray-500 leading-snug">
+                  <span className="text-xs text-gray-500 dark:text-gray-400 leading-snug">
                     {notif.text}
                   </span>
-                  <span className="text-xs text-indigo-500 mt-1">
+                  <span className="text-xs text-indigo-500 dark:text-indigo-400 mt-1">
                     {notif.task} {notif.time && `· ${notif.time}`}
                   </span>
                 </div>

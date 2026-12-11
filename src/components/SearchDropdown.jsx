@@ -40,31 +40,24 @@ export default function SearchDropdown({ tasks, onTaskClick }) {
   };
 
   return (
-    <div className="relative w-64" ref={wrapperRef}>
-      {/* Поле ввода */}
-      <div className="relative flex items-center">
+    <div className="relative w-64">
+      <div className="flex items-center bg-white dark:bg-[#20232B] border border-gray-200 dark:border-gray-700 rounded-md px-3 py-1.5 transition-colors">
         <span className="absolute left-3 text-gray-400">
-          <Search size={16} />
+          <Search size={16} className="text-gray-400 dark:text-gray-500" />
         </span>
         <input
           type="text"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setIsOpen(true);
-          }}
-          onFocus={() => setIsOpen(true)}
           placeholder="Поиск в проекте..."
-          className="pl-9 pr-12 py-1.5 bg-gray-100/80 rounded-md text-sm outline-none focus:ring-2 focus:ring-indigo-500 w-full border border-transparent hover:border-gray-200 transition-all"
+          className="w-full bg-transparent ml-2 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 outline-none"
         />
-        <span className="absolute right-2 text-xs text-gray-400 bg-white px-1.5 py-0.5 rounded border border-gray-200 pointer-events-none">
+        <span className="text-xs text-gray-400 dark:text-gray-500 border border-gray-200 dark:border-gray-700 px-1.5 rounded">
           ⌘ K
         </span>
       </div>
 
       {/* Выпадающий список */}
       {isOpen && query.trim() !== "" && (
-        <div className="absolute top-full left-0 mt-2 w-[400px] bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden z-50 animate-slide-up">
+        <div className="absolute top-full mt-1 w-full bg-white dark:bg-[#20232B] border border-gray-200 dark:border-gray-700 rounded-md shadow-lg z-50">
           <div className="max-h-[60vh] overflow-y-auto p-2">
             {filteredTasks.length === 0 ? (
               <div className="p-4 text-center text-sm text-gray-500">

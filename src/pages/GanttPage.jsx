@@ -1,79 +1,115 @@
-import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { apiRequest } from "../api/api";
+import { getToken } from "../services/authService";
+
 const STATES = {
   todo: ["К работе", "#9299AA"],
   inProgress: ["В работе", "#D89836"],
   review: ["На проверке", "#9A8CF1"],
   done: ["Готово", "#3E9C7A"],
 };
+
 const add = (d, n) => {
   const x = new Date(d);
   x.setDate(x.getDate() + n);
   return x;
 };
-export default function GanttPage({ tasks = {} }) {
+
+export default function GanttPage() {
+  const [tasks, setTasks] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [shift, setShift] = useState(0);
   const [scale, setScale] = useState("week");
+
+  useEffect(() => {
+    async function load() {
+      try {
+        const project = JSON.parse(
+          localStorage.getItem("agile-helper-selected-project") || "null",
+        );
+        if (!project) return;
+        const token = getToken();
+        const data = await apiRequest(
+          `/api/projects/${project.project_id}/timeline`,
+          { token },
+        );
+        setTasks(data || []);
+      } catch (err) {
+        console.error("Ошибка загрузки таймлайна", err);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    load();
+  }, []);
+
   const start = add(
     new Date(new Date().setHours(0, 0, 0, 0)),
     shift * (scale === "week" ? 7 : 30),
   );
-  const count = scale === "week" ? 28 : 90,
-    width = scale === "week" ? 34 : 16;
+  const count = scale === "week" ? 28 : 90;
+  const width = scale === "week" ? 34 : 16;
   const days = Array.from({ length: count }, (_, i) => add(start, i));
-  const rows = useMemo(
-    () =>
-      Object.entries(tasks || {}).flatMap(([status, list]) =>
-        (list || []).filter((t) => t.deadline).map((t) => ({ ...t, status })),
-      ),
-    [tasks],
-  );
+
+  if (isLoading) {
+    return (
+      <div className="p-8 space-y-4">
+        <div className="h-8 w-48 bg-gray-200 dark:bg-gray-800 rounded animate-pulse"></div>
+        <div className="h-64 bg-gray-100 dark:bg-[#20232B] rounded animate-pulse"></div>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-full bg-white px-6 py-6">
+    <div className="min-h-full bg-white dark:bg-[#17191F] px-6 py-6 transition-colors">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Диаграмма Ганта</h1>
-          <p className="mt-1 text-sm text-gray-500">
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+            Диаграмма Ганта
+          </h1>
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
             Сроки и последовательность задач проекта.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <button
-            className="rounded-lg border p-2"
             onClick={() => setShift((v) => v - 1)}
+            className="p-2 border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800"
           >
             <ChevronLeft size={18} />
           </button>
           <button
-            className="rounded-lg border px-3 py-2 text-sm"
             onClick={() => setShift(0)}
+            className="px-3 py-2 text-sm border rounded-lg"
           >
             Сегодня
           </button>
           <button
-            className="rounded-lg border p-2"
             onClick={() => setShift((v) => v + 1)}
+            className="p-2 border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800"
           >
             <ChevronRight size={18} />
           </button>
           <button
             onClick={() => setScale("week")}
-            className={`rounded-lg border px-3 py-2 text-sm ${scale === "week" ? "bg-violet-50 text-violet-700" : ""}`}
+            className={`px-3 py-2 text-sm border rounded-lg ${scale === "week" ? "bg-violet-50 text-violet-700" : ""}`}
           >
             Недели
           </button>
           <button
             onClick={() => setScale("month")}
-            className={`rounded-lg border px-3 py-2 text-sm ${scale === "month" ? "bg-violet-50 text-violet-700" : ""}`}
+            className={`px-3 py-2 text-sm border rounded-lg ${scale === "month" ? "bg-violet-50 text-violet-700" : ""}`}
           >
             Месяцы
           </button>
         </div>
       </div>
-      <div className="overflow-x-auto rounded-xl border">
+
+      <div className="overflow-x-auto rounded-xl border dark:border-gray-700">
         <div style={{ minWidth: 300 + count * width }}>
-          <div className="flex border-b bg-gray-50">
-            <div className="sticky left-0 z-10 w-72 shrink-0 border-r bg-gray-50 p-3 text-xs font-semibold text-gray-500">
+          <div className="flex border-b bg-gray-50 dark:bg-[#20232B] dark:border-gray-700">
+            <div className="sticky left-0 z-10 w-72 shrink-0 border-r p-3 text-xs font-semibold dark:border-gray-700">
               Задача
             </div>
             <div className="flex">
@@ -81,7 +117,7 @@ export default function GanttPage({ tasks = {} }) {
                 <div
                   key={d.toISOString()}
                   style={{ width }}
-                  className="shrink-0 border-r py-3 text-center text-[10px] text-gray-500"
+                  className="shrink-0 border-r py-3 text-center text-[10px] dark:border-gray-700"
                 >
                   {scale === "week"
                     ? d.getDate()
@@ -94,33 +130,41 @@ export default function GanttPage({ tasks = {} }) {
               ))}
             </div>
           </div>
-          {rows.length === 0 ? (
-            <div className="p-12 text-center text-sm text-gray-400">
-              Нет задач с указанными дедлайнами.
+
+          {tasks.length === 0 ? (
+            <div className="p-12 text-center text-gray-500">
+              Нет задач с указанными сроками. Создайте задачу на доске.
             </div>
           ) : (
-            rows.map((t) => {
-              const due = new Date(t.deadline + "T00:00:00");
+            tasks.map((t) => {
+              const due = new Date((t.end_date || t.start_date) + "T00:00:00");
               const offset = Math.round((due - start) / 86400000);
               const left = Math.max(0, offset - 4);
               const show = offset >= 0 && offset < count;
               return (
-                <div key={t.id} className="flex h-14 border-b">
-                  <div className="sticky left-0 z-[1] flex w-72 shrink-0 items-center gap-2 border-r bg-white px-3">
-                    <span className="text-[10px] text-gray-400">{t.id}</span>
-                    <span className="truncate text-xs">{t.title}</span>
+                <div
+                  key={t.task_id}
+                  className="flex h-14 border-b dark:border-gray-800"
+                >
+                  <div className="sticky left-0 z-[1] flex w-72 shrink-0 items-center gap-2 border-r bg-white dark:bg-[#17191F] px-3 dark:border-gray-700">
+                    <span className="text-[10px] text-gray-400">
+                      {t.task_id}
+                    </span>
+                    <span className="truncate text-xs text-gray-900 dark:text-gray-200">
+                      {t.title}
+                    </span>
                   </div>
                   <div className="relative flex">
                     {days.map((d) => (
                       <div
                         key={d.toISOString()}
                         style={{ width }}
-                        className="h-full shrink-0 border-r border-gray-100"
+                        className="h-full shrink-0 border-r border-gray-100 dark:border-gray-800"
                       />
                     ))}
                     {show && (
                       <div
-                        title={`${t.title}: ${t.deadline}`}
+                        title={`${t.title}: ${t.start_date} — ${t.end_date}`}
                         className="absolute top-4 h-6 rounded opacity-85"
                         style={{
                           left: left * width,
@@ -139,21 +183,6 @@ export default function GanttPage({ tasks = {} }) {
           )}
         </div>
       </div>
-      <div className="mt-4 flex gap-4 text-xs text-gray-500">
-        {Object.entries(STATES).map(([id, [name, color]]) => (
-          <span key={id}>
-            <i
-              className="mr-1 inline-block h-2 w-2 rounded-sm"
-              style={{ background: color }}
-            />
-            {name}
-          </span>
-        ))}
-      </div>
-      <p className="mt-3 text-xs text-gray-400">
-        Полосы условно показывают пять дней перед дедлайном. Для точной
-        диаграммы нужно добавить дату начала задачи.
-      </p>
     </div>
   );
 }

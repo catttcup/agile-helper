@@ -13,13 +13,20 @@ export default function AIChatPanel({
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const [subtasks, setSubtasks] = useState([]);
+  const [subtasksMessageId, setSubtasksMessageId] = useState(null);
   const [isApplying, setIsApplying] = useState(false);
   const [feedback, setFeedback] = useState({});
+  const [dismissedMessages, setDismissedMessages] = useState({});
 
   useEffect(() => {
     if (isOpen) {
       setSubtasks([]);
+      setSubtasksMessageId(null);
       setFeedback({});
+      setDismissedMessages({});
+      setInput("");
+      setIsTyping(false);
+
       if (contextTask) {
         setMessages([
           {
@@ -57,12 +64,16 @@ export default function AIChatPanel({
   };
 
   const handleSend = async (text) => {
-    if (!text.trim()) return;
+    if (!text.trim() || isTyping) return;
+
     const userMessage = { id: Date.now(), role: "user", text };
     setMessages((prev) => [...prev, userMessage]);
     setInput("");
     setIsTyping(true);
+
+    // Сбрасываем любые предыдущие подзадачи перед новым запросом
     setSubtasks([]);
+    setSubtasksMessageId(null);
 
     try {
       const token = getToken();
@@ -76,18 +87,21 @@ export default function AIChatPanel({
       });
 
       const aiSubtasks = response.subtasks || [];
-      setSubtasks(
-        aiSubtasks.map((st, idx) => ({
-          ...st,
-          id: `temp-${idx}-${Date.now()}`,
-          checked: true,
-        })),
-      );
+      const newSubtasks = aiSubtasks.map((st, idx) => ({
+        ...st,
+        id: `temp-${idx}-${Date.now()}`,
+        checked: true,
+      }));
+
+      const assistantMessageId = Date.now() + 1;
+
+      setSubtasks(newSubtasks);
+      setSubtasksMessageId(assistantMessageId);
 
       setMessages((prev) => [
         ...prev,
         {
-          id: Date.now() + 1,
+          id: assistantMessageId,
           role: "assistant",
           text: response.message || "Вот подзадачи.",
           message_id: response.message_id || null,
@@ -113,6 +127,12 @@ export default function AIChatPanel({
     );
   };
 
+  const handleRejectSubtasks = (messageId) => {
+    setSubtasks([]);
+    setSubtasksMessageId(null);
+    setDismissedMessages((prev) => ({ ...prev, [messageId]: true }));
+  };
+
   const handleApplySubtasks = async () => {
     const selected = subtasks.filter((st) => st.checked);
     if (selected.length === 0) return alert("Выберите хотя бы одну подзадачу");
@@ -125,6 +145,7 @@ export default function AIChatPanel({
         token,
         body: { tasks: selected.map(({ checked, ...rest }) => rest) },
       });
+
       setMessages((prev) => [
         ...prev,
         {
@@ -133,7 +154,10 @@ export default function AIChatPanel({
           text: `✅ Создано подзадач: ${selected.length}.`,
         },
       ]);
+
       setSubtasks([]);
+      setSubtasksMessageId(null);
+
       if (onTasksUpdated) onTasksUpdated();
     } catch (error) {
       alert(`Ошибка применения: ${error.message}`);
@@ -141,10 +165,6 @@ export default function AIChatPanel({
       setIsApplying(false);
     }
   };
-
-  const lastAssistantId = [...messages]
-    .reverse()
-    .find((m) => m.role === "assistant")?.id;
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
@@ -225,10 +245,11 @@ export default function AIChatPanel({
                   </div>
                 )}
 
-                {/* Карточки подзадач */}
+                {/* Карточки подзадач — только для сообщения, к которому они относятся */}
                 {msg.role === "assistant" &&
                   subtasks.length > 0 &&
-                  msg.id === lastAssistantId && (
+                  msg.id === subtasksMessageId &&
+                  !dismissedMessages[msg.message_id] && (
                     <div className="mt-3 space-y-2">
                       {subtasks.map((st) => (
                         <label
@@ -253,15 +274,23 @@ export default function AIChatPanel({
                           </div>
                         </label>
                       ))}
-                      <button
-                        onClick={handleApplySubtasks}
-                        disabled={isApplying}
-                        className="w-full py-2 bg-[#6c5ce7] text-white rounded-lg text-sm font-medium hover:bg-[#5a4bcf] disabled:opacity-50"
-                      >
-                        {isApplying
-                          ? "Применяю..."
-                          : `Применить выбранные (${subtasks.filter((s) => s.checked).length})`}
-                      </button>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={handleApplySubtasks}
+                          disabled={isApplying}
+                          className="flex-1 py-2 bg-[#6c5ce7] text-white rounded-lg text-sm font-medium hover:bg-[#5a4bcf] disabled:opacity-50"
+                        >
+                          {isApplying
+                            ? "Применяю..."
+                            : `Применить выбранные (${subtasks.filter((s) => s.checked).length})`}
+                        </button>
+                        <button
+                          onClick={() => handleRejectSubtasks(msg.message_id)}
+                          className="px-3 py-2 border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 rounded-lg text-sm hover:bg-gray-50 dark:hover:bg-gray-700"
+                        >
+                          Отклонить
+                        </button>
+                      </div>
                     </div>
                   )}
               </div>

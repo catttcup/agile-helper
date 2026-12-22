@@ -5,6 +5,7 @@ export default function CreateTaskModal({
   onClose,
   onCreate,
   columnId,
+  fixedColumn,
 }) {
   const [title, setTitle] = useState("");
   const [selectedColumn, setSelectedColumn] = useState("todo");
@@ -102,16 +103,27 @@ export default function CreateTaskModal({
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                 Колонка
               </label>
-              <select
-                value={selectedColumn}
-                onChange={(e) => setSelectedColumn(e.target.value)}
-                className={inputClass}
-              >
-                <option value="todo">К работе</option>
-                <option value="inProgress">В работе</option>
-                <option value="review">На проверке</option>
-                <option value="done">Готово</option>
-              </select>
+              {fixedColumn ? (
+                <div className={inputClass}>
+                  <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                    {fixedColumn === "todo" && "К работе"}
+                    {fixedColumn === "inProgress" && "В работе"}
+                    {fixedColumn === "review" && "На проверке"}
+                    {fixedColumn === "done" && "Готово"}
+                  </span>
+                </div>
+              ) : (
+                <select
+                  value={selectedColumn}
+                  onChange={(e) => setSelectedColumn(e.target.value)}
+                  className={inputClass}
+                >
+                  <option value="todo">К работе</option>
+                  <option value="inProgress">В работе</option>
+                  <option value="review">На проверке</option>
+                  <option value="done">Готово</option>
+                </select>
+              )}
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">

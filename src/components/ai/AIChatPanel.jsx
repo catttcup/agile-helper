@@ -58,6 +58,10 @@ export default function AIChatPanel({
         body: { message_id: messageId, rating },
       });
       setFeedback((prev) => ({ ...prev, [messageId]: rating }));
+
+      if (rating === "not_useful") {
+        setSubtasks([]);
+      }
     } catch (err) {
       console.error("Ошибка фидбека", err);
     }

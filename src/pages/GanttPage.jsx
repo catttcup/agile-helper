@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { apiRequest } from "../api/api";
 import { getToken } from "../services/authService";
@@ -21,6 +21,8 @@ export default function GanttPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [shift, setShift] = useState(0);
   const [scale, setScale] = useState("week");
+  const ganttRef = useRef(null);
+  const todayRef = useRef(null);
 
   useEffect(() => {
     async function load() {
@@ -80,7 +82,17 @@ export default function GanttPage() {
             <ChevronLeft size={18} />
           </button>
           <button
-            onClick={() => setShift(0)}
+            onClick={() => {
+              setShift(0);
+              setTimeout(() => {
+                if (todayRef.current) {
+                  todayRef.current.scrollIntoView({
+                    behavior: "smooth",
+                    inline: "center",
+                  });
+                }
+              }, 100);
+            }}
             className="px-3 py-2 text-sm border rounded-lg"
           >
             Сегодня
@@ -112,22 +124,64 @@ export default function GanttPage() {
             <div className="sticky left-0 z-10 w-72 shrink-0 border-r p-3 text-xs font-semibold dark:border-gray-700">
               Задача
             </div>
-            <div className="flex">
-              {days.map((d) => (
-                <div
-                  key={d.toISOString()}
-                  style={{ width }}
-                  className="shrink-0 border-r py-3 text-center text-[10px] dark:border-gray-700"
-                >
-                  {scale === "week"
-                    ? d.getDate()
-                    : d.getDate() === 1
-                      ? new Intl.DateTimeFormat("ru-RU", {
-                          month: "short",
-                        }).format(d)
-                      : ""}
+            <div className="flex flex-col">
+              {/* Подписи месяцев (для режима "week") */}
+              {scale === "week" && (
+                <div className="flex border-b dark:border-gray-700">
+                  {days.map((d, i) => {
+                    const isFirstDayOfMonth = d.getDate() === 1;
+                    return (
+                      <div
+                        key={`month-${i}`}
+                        style={{ width }}
+                        className={`shrink-0 py-1 text-center text-[9px] text-gray-500 dark:text-gray-400 ${
+                          isFirstDayOfMonth
+                            ? "border-r dark:border-gray-700 font-semibold"
+                            : ""
+                        }`}
+                      >
+                        {isFirstDayOfMonth
+                          ? new Intl.DateTimeFormat("ru-RU", {
+                              month: "short",
+                            }).format(d)
+                          : ""}
+                      </div>
+                    );
+                  })}
                 </div>
-              ))}
+              )}
+              {/* Дни */}
+              <div className="flex">
+                {days.map((d) => {
+                  const isToday =
+                    d.toDateString() === new Date().toDateString();
+                  const isFirstDayOfMonth = d.getDate() === 1;
+                  const isFirstDayOfWeek = d.getDay() === 1;
+                  const showBorder = scale === "week" || isFirstDayOfMonth;
+                  return (
+                    <div
+                      key={d.toISOString()}
+                      ref={isToday ? todayRef : null}
+                      style={{ width }}
+                      className={`shrink-0 py-3 text-center text-[10px] ${
+                        showBorder ? "border-r dark:border-gray-700" : ""
+                      } ${
+                        isToday
+                          ? "bg-violet-100 dark:bg-violet-900/30 font-semibold text-violet-700 dark:text-violet-300"
+                          : ""
+                      } ${scale === "week" && isFirstDayOfWeek ? "font-semibold" : ""}`}
+                    >
+                      {scale === "week"
+                        ? d.getDate()
+                        : isFirstDayOfMonth
+                          ? new Intl.DateTimeFormat("ru-RU", {
+                              month: "short",
+                            }).format(d)
+                          : ""}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
@@ -155,13 +209,23 @@ export default function GanttPage() {
                     </span>
                   </div>
                   <div className="relative flex">
-                    {days.map((d) => (
-                      <div
-                        key={d.toISOString()}
-                        style={{ width }}
-                        className="h-full shrink-0 border-r border-gray-100 dark:border-gray-800"
-                      />
-                    ))}
+                    {days.map((d) => {
+                      const isToday =
+                        d.toDateString() === new Date().toDateString();
+                      const isFirstDayOfMonth = d.getDate() === 1;
+                      const showBorder = scale === "week" || isFirstDayOfMonth;
+                      return (
+                        <div
+                          key={d.toISOString()}
+                          style={{ width }}
+                          className={`h-full shrink-0 ${
+                            showBorder
+                              ? "border-r border-gray-100 dark:border-gray-800"
+                              : ""
+                          } ${isToday ? "bg-violet-50 dark:bg-violet-900/20" : ""}`}
+                        />
+                      );
+                    })}
                     {show && (
                       <div
                         title={`${t.title}: ${t.start_date} — ${t.end_date}`}

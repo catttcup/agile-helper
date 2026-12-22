@@ -7,8 +7,14 @@ import {
   Plus,
   MoreHorizontal,
   X,
+  Pencil,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import {
+  normalizePriority,
+  priorityToBackend,
+  PRIORITY_ORDER,
+} from "../utils/priority";
 
 const STATUSES = [
   { id: "todo", label: "К работе", color: "#9299AA" },
@@ -34,6 +40,8 @@ const EMPTY_TASK = {
   sprintId: "1",
 };
 
+const DEFAULT_PEOPLE = ["АК", "МС", "ДК"];
+
 function getStatus(tasks, taskId) {
   return (
     Object.keys(tasks).find((status) =>
@@ -46,7 +54,6 @@ function createTaskId(tasks) {
   const numbers = Object.values(tasks)
     .flat()
     .map((task) => Number(task.id?.match(/PLT-(\d+)/)?.[1] || 0));
-
   return `PLT-${Math.max(120, ...numbers) + 1}`;
 }
 
@@ -66,11 +73,14 @@ export default function BacklogPage({
   const [creating, setCreating] = useState(false);
   const [creatingEpic, setCreatingEpic] = useState(false);
   const [editing, setEditing] = useState(null);
-  const [newTitle, setNewTitle] = useState("");
   const [epicName, setEpicName] = useState("");
   const [activeEpic, setActiveEpic] = useState("workspace");
   const [form, setForm] = useState(EMPTY_TASK);
   const [draggedId, setDraggedId] = useState(null);
+  const [dragOverEpic, setDragOverEpic] = useState(null);
+  const [filterSprint, setFilterSprint] = useState("1");
+  const [openSprintFilter, setOpenSprintFilter] = useState(false);
+
   const navigate = useNavigate();
 
   const allTasks = useMemo(
@@ -81,6 +91,7 @@ export default function BacklogPage({
           status,
           epicId: task.epicId || "workspace",
           order: task.order ?? index,
+          priority: normalizePriority(task.priority),
         })),
       ),
     [tasks],
@@ -88,14 +99,14 @@ export default function BacklogPage({
 
   const filteredTasks = allTasks.filter((task) => {
     const query = search.trim().toLowerCase();
-
     return (
       (!query ||
         task.title?.toLowerCase().includes(query) ||
         task.id?.toLowerCase().includes(query)) &&
       (!assignee || task.assignee === assignee) &&
       (!priority || task.priority === priority) &&
-      (!label || task.labels?.includes(label))
+      (!label || task.labels?.includes(label)) &&
+      (filterSprint === "all" || task.sprintId === filterSprint)
     );
   });
 
@@ -111,7 +122,6 @@ export default function BacklogPage({
 
   function updateTasks(updater) {
     if (!onTasksChange) return;
-
     onTasksChange((previous) => {
       const next = updater(previous);
       return next;
@@ -120,7 +130,6 @@ export default function BacklogPage({
 
   function createTask() {
     if (!form.title.trim()) return;
-
     const task = {
       ...form,
       id: createTaskId(tasks),
@@ -129,20 +138,18 @@ export default function BacklogPage({
       epicId: activeEpic,
       order: Date.now(),
       deadline: form.deadline || null,
+      priority: priorityToBackend(form.priority),
     };
-
     updateTasks((previous) => ({
       ...previous,
       todo: [task, ...(previous.todo || [])],
     }));
-
     setForm(EMPTY_TASK);
     setCreating(false);
   }
 
   function saveTask() {
     if (!editing || !form.title.trim()) return;
-
     updateTasks((previous) => ({
       ...previous,
       [editing.status]: (previous[editing.status] || []).map((task) =>
@@ -153,11 +160,11 @@ export default function BacklogPage({
               title: form.title.trim(),
               deadline: form.deadline || null,
               epicId: activeEpic,
+              priority: priorityToBackend(form.priority),
             }
           : task,
       ),
     }));
-
     setEditing(null);
     setForm(EMPTY_TASK);
   }
@@ -174,12 +181,10 @@ export default function BacklogPage({
 
   function createEpic() {
     if (!epicName.trim()) return;
-
     const epic = {
       id: `epic-${Date.now()}`,
       name: epicName.trim(),
     };
-
     setEpics((previous) => [...previous, epic]);
     setActiveEpic(epic.id);
     setEpicName("");
@@ -196,31 +201,24 @@ export default function BacklogPage({
           ),
         ]),
       );
-
       return next;
     });
   }
 
   function reorderTask(taskId, targetId) {
     if (!taskId || !targetId || taskId === targetId) return;
-
     updateTasks((previous) => {
       const next = Object.fromEntries(
         Object.entries(previous).map(([status, items]) => [status, [...items]]),
       );
-
       const fromStatus = getStatus(next, taskId);
       const toStatus = getStatus(next, targetId);
-
       if (fromStatus !== toStatus) return previous;
-
       const items = next[fromStatus];
       const fromIndex = items.findIndex((task) => task.id === taskId);
       const toIndex = items.findIndex((task) => task.id === targetId);
-
       const [moved] = items.splice(fromIndex, 1);
       items.splice(toIndex, 0, moved);
-
       return next;
     });
   }
@@ -246,7 +244,6 @@ export default function BacklogPage({
 
   function TaskRow({ task }) {
     const status = STATUSES.find((item) => item.id === task.status);
-
     return (
       <div
         draggable
@@ -261,14 +258,17 @@ export default function BacklogPage({
           draggedId === task.id ? "opacity-40" : ""
         }`}
       >
-        <span className="cursor-grab text-gray-300 dark:text-gray-600">⠿</span>
-
+        <span
+          title="Перетащите, чтобы изменить порядок задачи"
+          className="cursor-grab text-gray-300 dark:text-gray-600 opacity-0 group-hover:opacity-100 transition-opacity"
+        >
+          ⠿
+        </span>{" "}
         <input
           type="checkbox"
           checked={task.status === "done"}
           onChange={(event) => {
             const nextStatus = event.target.checked ? "done" : "todo";
-
             updateTasks((previous) => {
               const next = Object.fromEntries(
                 Object.entries(previous).map(([status, items]) => [
@@ -276,54 +276,135 @@ export default function BacklogPage({
                   items.filter((item) => item.id !== task.id),
                 ]),
               );
-
               next[nextStatus] = [
                 ...(next[nextStatus] || []),
                 { ...task, status: undefined },
               ];
-
               return next;
             });
           }}
           className="accent-violet-600 dark:bg-[#20232B] dark:border-gray-600"
         />
-
         <span className="text-xs text-gray-400 dark:text-gray-500">
           {task.id}
         </span>
-
-        <button
-          onClick={() => onOpenTask?.(task)}
-          className="truncate text-left text-gray-800 dark:text-gray-200 hover:text-violet-700 dark:hover:text-violet-400 transition-colors"
-        >
-          <span
-            className="mr-2 inline-block h-2 w-2 rounded-full"
-            style={{ background: status?.color || "#9299AA" }}
-          />
-          {task.title}
-        </button>
-
+        <div className="flex items-center gap-1 min-w-0">
+          <button
+            onClick={() => onOpenTask?.(task)}
+            className="flex items-center gap-1 truncate text-left text-gray-800 dark:text-gray-200 hover:text-violet-700 dark:hover:text-violet-400 transition-colors min-w-0"
+            title="Открыть карточку задачи"
+          >
+            <span
+              className="mr-1 inline-block h-2 w-2 rounded-full shrink-0"
+              style={{ background: status?.color || "#9299AA" }}
+            />
+            <span className="truncate">{task.title}</span>
+          </button>
+          <button
+            onClick={() => startEditing(task)}
+            title="Быстро редактировать"
+            className="opacity-0 group-hover:opacity-100 text-gray-400 dark:text-gray-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-all shrink-0"
+          >
+            <Pencil size={14} />
+          </button>
+        </div>
         <span className="truncate text-xs text-gray-500 dark:text-gray-400">
           {task.labels?.[0] || "—"}
         </span>
-
         <span className="text-xs text-gray-500 dark:text-gray-400">
           ◇ {task.points || 0}
         </span>
+        <div className="flex items-center justify-end gap-1">
+          <span className="text-xs text-gray-500 dark:text-gray-400 truncate">
+            {task.assignee || "—"}
+          </span>
+          <button
+            onClick={() => startEditing(task)}
+            title="Редактировать задачу"
+            className="text-gray-400 dark:text-gray-500 hover:text-violet-600 dark:hover:text-violet-400 transition-colors p-0.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700"
+          >
+            <MoreHorizontal size={14} />
+          </button>
+        </div>
+      </div>
+    );
+  }
 
+  function EpicHeader({ group }) {
+    const isCollapsed = collapsed[group.id];
+    const isActive = activeEpic === group.id;
+    const isDragOver = dragOverEpic === group.id;
+
+    return (
+      <div
+        onClick={() => setActiveEpic(group.id)}
+        onDragOver={(event) => {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "move";
+          setDragOverEpic(group.id);
+        }}
+        onDragLeave={() => setDragOverEpic(null)}
+        onDrop={(event) => {
+          event.preventDefault();
+          if (draggedId) {
+            moveTask(draggedId, group.id);
+            setDraggedId(null);
+          }
+          setDragOverEpic(null);
+        }}
+        className={`flex items-center gap-2 rounded-lg px-3 py-3 border transition-colors cursor-pointer ${
+          isDragOver
+            ? "bg-violet-100 dark:bg-violet-900/40 border-violet-500 ring-2 ring-violet-300 dark:ring-violet-700"
+            : isActive
+              ? "bg-violet-50 dark:bg-violet-900/20 border-violet-300 dark:border-violet-700"
+              : "bg-gray-50 dark:bg-[#20232B] border-transparent dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800"
+        }`}
+      >
         <button
-          onClick={() => startEditing(task)}
-          className="flex items-center justify-end gap-1 text-xs text-gray-400 dark:text-gray-500 hover:text-violet-600 dark:hover:text-violet-400 transition-colors"
+          onClick={(event) => {
+            event.stopPropagation();
+            setCollapsed((previous) => ({
+              ...previous,
+              [group.id]: !previous[group.id],
+            }));
+          }}
+          className="text-gray-400 dark:text-gray-500"
         >
-          {task.assignee || "—"}
-          <MoreHorizontal size={14} />
+          {isCollapsed ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
         </button>
+        <Layers
+          size={14}
+          className={
+            isActive ? "text-violet-600" : "text-gray-400 dark:text-gray-500"
+          }
+        />
+        <strong className="text-xs text-gray-800 dark:text-gray-200">
+          {group.title}
+        </strong>
+        <span className="text-xs text-gray-400 dark:text-gray-500">
+          {group.tasks.length} задач ·{" "}
+          {group.tasks.reduce((sum, task) => sum + Number(task.points || 0), 0)}{" "}
+          SP
+        </span>
+        <div className="ml-auto flex items-center gap-3">
+          <button
+            onClick={(event) => {
+              event.stopPropagation();
+              openQuickCreate(group.id);
+            }}
+            className="text-gray-400 dark:text-gray-500 hover:text-violet-600 dark:hover:text-violet-400 transition-colors"
+            title="Добавить задачу"
+          >
+            <Plus size={15} />
+          </button>
+        </div>
       </div>
     );
   }
 
   return (
     <div className="min-h-full bg-white dark:bg-[#17191F] px-7 py-6 transition-colors">
+      {/* Шапка */}
       <div className="mb-6 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
@@ -333,7 +414,6 @@ export default function BacklogPage({
             {filteredTasks.length} задач · {totalPoints} SP
           </span>
         </div>
-
         <div className="flex gap-2">
           <button
             onClick={() => setCreatingEpic(true)}
@@ -341,7 +421,6 @@ export default function BacklogPage({
           >
             <Layers size={16} /> Новый эпик
           </button>
-
           <button
             onClick={() => openQuickCreate(activeEpic)}
             className="flex items-center gap-2 rounded-lg bg-[#6c5ce7] px-4 py-2 text-sm font-medium text-white hover:bg-[#5a4bcf] transition-colors"
@@ -351,6 +430,7 @@ export default function BacklogPage({
         </div>
       </div>
 
+      {/* Фильтры */}
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           <div className="relative">
@@ -365,7 +445,6 @@ export default function BacklogPage({
               className="w-64 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#20232B] py-2 pl-9 pr-3 text-sm text-gray-900 dark:text-gray-100 outline-none focus:border-violet-400 dark:focus:border-violet-500 transition-colors"
             />
           </div>
-
           <select
             value={assignee}
             onChange={(event) => setAssignee(event.target.value)}
@@ -376,18 +455,16 @@ export default function BacklogPage({
               <option key={person}>{person}</option>
             ))}
           </select>
-
           <select
             value={priority}
             onChange={(event) => setPriority(event.target.value)}
             className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#20232B] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors"
           >
             <option value="">Приоритет</option>
-            {["Высокий", "Средний", "Низкий"].map((item) => (
+            {PRIORITY_ORDER.map((item) => (
               <option key={item}>{item}</option>
             ))}
           </select>
-
           <select
             value={label}
             onChange={(event) => setLabel(event.target.value)}
@@ -398,8 +475,54 @@ export default function BacklogPage({
               <option key={item}>{item}</option>
             ))}
           </select>
+          <div className="relative">
+            <button
+              onClick={() => setOpenSprintFilter(!openSprintFilter)}
+              className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#20232B] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors hover:bg-gray-50 dark:hover:bg-gray-800"
+            >
+              Спринт:{" "}
+              {filterSprint === "1"
+                ? "Спринт 1"
+                : filterSprint === "2"
+                  ? "Спринт 2"
+                  : `Спринт ${filterSprint}`}{" "}
+              ▼
+            </button>
+            {openSprintFilter && (
+              <div className="absolute top-full left-0 mt-1 w-40 bg-white dark:bg-[#20232B] border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg z-10 py-1">
+                <button
+                  onClick={() => {
+                    setFilterSprint("all");
+                    setOpenSprintFilter(false);
+                  }}
+                  className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 ${
+                    filterSprint === "all"
+                      ? "text-indigo-600 dark:text-indigo-400 font-medium"
+                      : "text-gray-700 dark:text-gray-300"
+                  }`}
+                >
+                  Все спринты
+                </button>
+                {["1", "2", "3", "4", "5"].map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => {
+                      setFilterSprint(s);
+                      setOpenSprintFilter(false);
+                    }}
+                    className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 ${
+                      filterSprint === s
+                        ? "text-indigo-600 dark:text-indigo-400 font-medium"
+                        : "text-gray-700 dark:text-gray-300"
+                    }`}
+                  >
+                    Спринт {s}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-
         <select
           value={groupBy}
           onChange={(event) => setGroupBy(event.target.value)}
@@ -410,20 +533,30 @@ export default function BacklogPage({
         </select>
       </div>
 
+      {/* Плашка спринта */}
       <div className="mb-5 flex items-center justify-between rounded-xl bg-gray-50 dark:bg-[#20232B] px-4 py-4 border border-transparent dark:border-gray-700 transition-colors">
         <div className="flex items-center gap-3">
           <span className="text-violet-500">◉</span>
           <strong className="text-sm text-gray-900 dark:text-white">
-            Спринт 1
+            {filterSprint === "all" ? "Все спринты" : `Спринт ${filterSprint}`}
           </strong>
           <span className="text-xs text-emerald-600 dark:text-emerald-400">
-            Активен
+            {filterSprint === "1"
+              ? "Активен"
+              : filterSprint === "all"
+                ? "Все"
+                : ""}
           </span>
           <span className="text-xs text-gray-400 dark:text-gray-500">
-            {filteredTasks.filter((task) => task.sprintId === "1").length} задач
+            {
+              filteredTasks.filter(
+                (task) =>
+                  task.sprintId === filterSprint || filterSprint === "all",
+              ).length
+            }{" "}
+            задач
           </span>
         </div>
-
         <button
           onClick={() => navigate("/")}
           className="text-sm text-violet-500 dark:text-violet-400 hover:text-violet-700 dark:hover:text-violet-300 transition-colors"
@@ -432,74 +565,37 @@ export default function BacklogPage({
         </button>
       </div>
 
+      {/* Список эпиков/статусов */}
       <div className="overflow-hidden rounded-xl">
-        {grouped.map((group) => {
-          const isCollapsed = collapsed[group.id];
-
-          return (
-            <section key={group.id} className="mb-3">
-              <div className="flex items-center gap-2 rounded-lg bg-gray-50 dark:bg-[#20232B] px-3 py-3 border border-transparent dark:border-gray-700 transition-colors">
-                <button
-                  onClick={() =>
-                    setCollapsed((previous) => ({
-                      ...previous,
-                      [group.id]: !previous[group.id],
-                    }))
-                  }
-                  className="text-gray-400 dark:text-gray-500"
-                >
-                  {isCollapsed ? (
-                    <ChevronRight size={16} />
-                  ) : (
-                    <ChevronDown size={16} />
-                  )}
-                </button>
-
-                <Layers size={14} className="text-violet-500" />
-
-                <strong className="text-xs text-gray-800 dark:text-gray-200">
-                  {group.title}
-                </strong>
-
-                <span className="text-xs text-gray-400 dark:text-gray-500">
-                  {group.tasks.length} задач ·{" "}
-                  {group.tasks.reduce(
-                    (sum, task) => sum + Number(task.points || 0),
-                    0,
-                  )}{" "}
-                  SP
-                </span>
-
-                <div className="ml-auto flex items-center gap-3">
-                  <button
-                    onClick={() => openQuickCreate(group.id)}
-                    className="text-gray-400 dark:text-gray-500 hover:text-violet-600 dark:hover:text-violet-400 transition-colors"
-                    title="Добавить задачу"
-                  >
-                    <Plus size={15} />
-                  </button>
-                </div>
+        {grouped.map((group) => (
+          <section key={group.id} className="mb-3">
+            <EpicHeader group={group} />
+            {!collapsed[group.id] && (
+              <div>
+                {group.tasks.map((task) => (
+                  <TaskRow key={task.id} task={task} />
+                ))}
               </div>
-
-              {!isCollapsed && (
-                <div>
-                  {group.tasks.map((task) => (
-                    <TaskRow key={task.id} task={task} />
-                  ))}
-                </div>
-              )}
-            </section>
-          );
-        })}
+            )}
+          </section>
+        ))}
       </div>
 
+      {/* Модалка создания/редактирования задачи */}
       {(creating || editing) && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 dark:bg-black/60 p-4">
           <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#20232B] p-6 shadow-xl border border-transparent dark:border-gray-700 transition-colors">
             <div className="mb-5 flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
-                {editing ? "Редактировать задачу" : "Новая задача"}
-              </h2>
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+                  {editing ? "Редактировать задачу" : "Новая задача"}
+                </h2>
+                {editing && (
+                  <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
+                    Измените поля и нажмите «Сохранить»
+                  </p>
+                )}
+              </div>
               <button
                 onClick={() => {
                   setCreating(false);
@@ -510,7 +606,6 @@ export default function BacklogPage({
                 <X size={20} />
               </button>
             </div>
-
             <div className="flex flex-col gap-4">
               <input
                 autoFocus
@@ -524,7 +619,6 @@ export default function BacklogPage({
                 placeholder="Название задачи"
                 className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1A1C23] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors outline-none focus:border-violet-400"
               />
-
               <textarea
                 value={form.description}
                 onChange={(event) =>
@@ -537,7 +631,6 @@ export default function BacklogPage({
                 rows={3}
                 className="resize-none rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1A1C23] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors outline-none focus:border-violet-400"
               />
-
               <div className="grid grid-cols-2 gap-3">
                 <select
                   value={activeEpic}
@@ -550,7 +643,6 @@ export default function BacklogPage({
                     </option>
                   ))}
                 </select>
-
                 <select
                   value={form.priority}
                   onChange={(event) =>
@@ -565,7 +657,6 @@ export default function BacklogPage({
                     <option key={item}>{item}</option>
                   ))}
                 </select>
-
                 <input
                   type="number"
                   min="0"
@@ -579,19 +670,41 @@ export default function BacklogPage({
                   placeholder="Story Points"
                   className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1A1C23] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors outline-none focus:border-violet-400"
                 />
-
-                <input
+                <select
                   value={form.assignee}
-                  onChange={(event) =>
-                    setForm((previous) => ({
-                      ...previous,
-                      assignee: event.target.value,
-                    }))
-                  }
-                  placeholder="Исполнитель"
+                  onChange={(event) => {
+                    const val = event.target.value;
+                    if (val === "__custom__") {
+                      const name = prompt("Введите имя исполнителя:");
+                      if (name?.trim()) {
+                        setForm((previous) => ({
+                          ...previous,
+                          assignee: name.trim(),
+                        }));
+                      }
+                    } else {
+                      setForm((previous) => ({
+                        ...previous,
+                        assignee: val,
+                      }));
+                    }
+                  }}
                   className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1A1C23] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors outline-none focus:border-violet-400"
-                />
-
+                >
+                  <option value="">— Не назначен —</option>
+                  {people.length > 0
+                    ? people.map((person) => (
+                        <option key={person} value={person}>
+                          {person}
+                        </option>
+                      ))
+                    : DEFAULT_PEOPLE.map((person) => (
+                        <option key={person} value={person}>
+                          {person}
+                        </option>
+                      ))}
+                  <option value="__custom__">+ Другой исполнитель...</option>
+                </select>
                 <input
                   type="date"
                   value={form.deadline}
@@ -603,7 +716,6 @@ export default function BacklogPage({
                   }
                   className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1A1C23] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors outline-none focus:border-violet-400 dark:[color-scheme:dark]"
                 />
-
                 <input
                   value={form.sprintId}
                   onChange={(event) =>
@@ -616,7 +728,6 @@ export default function BacklogPage({
                   className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1A1C23] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors outline-none focus:border-violet-400"
                 />
               </div>
-
               <input
                 value={form.labels.join(", ")}
                 onChange={(event) =>
@@ -631,7 +742,6 @@ export default function BacklogPage({
                 placeholder="Метки через запятую"
                 className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1A1C23] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors outline-none focus:border-violet-400"
               />
-
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   onClick={() => {
@@ -642,7 +752,6 @@ export default function BacklogPage({
                 >
                   Отмена
                 </button>
-
                 <button
                   onClick={editing ? saveTask : createTask}
                   disabled={!form.title.trim()}
@@ -656,6 +765,7 @@ export default function BacklogPage({
         </div>
       )}
 
+      {/* Модалка создания эпика */}
       {creatingEpic && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 dark:bg-black/60 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#20232B] p-6 shadow-xl border border-transparent dark:border-gray-700 transition-colors">

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { GripVertical } from "lucide-react";
 
 const EMPTY_TASKS = {
   todo: [],
@@ -112,6 +113,7 @@ function SprintModal({ sprint, onClose, onSave }) {
               required
             />
           </label>
+
           <div className="grid grid-cols-2 gap-3">
             <label className="block text-sm font-medium text-slate-700 dark:text-gray-300">
               Дата начала
@@ -132,6 +134,7 @@ function SprintModal({ sprint, onClose, onSave }) {
               />
             </label>
           </div>
+
           <label className="block text-sm font-medium text-slate-700 dark:text-gray-300">
             Цель спринта
             <textarea
@@ -142,6 +145,7 @@ function SprintModal({ sprint, onClose, onSave }) {
               className="mt-1.5 w-full resize-y rounded-lg border border-slate-200 dark:border-gray-600 bg-white dark:bg-[#1A1C23] px-3 py-2.5 font-normal text-slate-900 dark:text-gray-100 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100 dark:focus:ring-violet-900/30 transition-colors"
             />
           </label>
+
           <label className="block text-sm font-medium text-slate-700 dark:text-gray-300">
             Плановая ёмкость, SP
             <input
@@ -194,6 +198,7 @@ function Burndown({ totalPoints, donePoints }) {
     const y = 18 + (index * (height - 38)) / 7;
     return `${x},${y}`;
   }).join(" ");
+
   const actual = [
     `28,${18 + Math.max(0, totalPoints) * 2.3}`,
     `112,${18 + Math.max(0, totalPoints - donePoints * 0.25) * 2.3}`,
@@ -216,6 +221,7 @@ function Burndown({ totalPoints, donePoints }) {
           План и факт
         </span>
       </div>
+
       <div className="overflow-hidden">
         <svg
           viewBox={`0 0 ${width} ${height}`}
@@ -257,6 +263,7 @@ function Burndown({ totalPoints, donePoints }) {
           </text>
         </svg>
       </div>
+
       <div className="flex flex-wrap gap-4 text-xs text-slate-500 dark:text-gray-400">
         <span className="flex items-center gap-2">
           <i className="h-0.5 w-5 bg-violet-500" />
@@ -277,9 +284,14 @@ function TaskRow({ task, onDragStart }) {
     <div
       draggable
       onDragStart={(event) => onDragStart(event, task.id)}
-      className="flex cursor-grab items-center gap-3 border-b border-slate-100 dark:border-gray-700 px-4 py-3 text-sm last:border-b-0 hover:bg-violet-50/40 dark:hover:bg-gray-800/50 active:cursor-grabbing transition-colors"
+      className="group flex cursor-grab items-center gap-3 border-b border-slate-100 dark:border-gray-700 px-4 py-3 text-sm last:border-b-0 hover:bg-violet-50/40 dark:hover:bg-gray-800/50 active:cursor-grabbing transition-colors"
     >
-      <span className="text-slate-300 dark:text-gray-600">⠿</span>
+      <span
+        title="Перетащите, чтобы изменить порядок"
+        className="text-slate-300 dark:text-gray-600 opacity-0 group-hover:opacity-100 transition-opacity"
+      >
+        <GripVertical size={16} />
+      </span>
       <span className="shrink-0 text-xs text-slate-400 dark:text-gray-500">
         {task.id}
       </span>
@@ -306,22 +318,29 @@ export default function SprintsPage({ tasks = EMPTY_TASKS, setTasks }) {
   const [dragOver, setDragOver] = useState("");
 
   const allTasks = useMemo(() => getTasksArray(tasks), [tasks]);
+
   const selectedSprint =
     sprints.find((sprint) => sprint.id === selectedId) || sprints[0];
+
   const sprintTasks = allTasks.filter(
     (task) => String(task.sprintId ?? "") === selectedId,
   );
+
   const backlogTasks = allTasks.filter((task) => !task.sprintId);
+
   const totalPoints = sprintTasks.reduce(
     (sum, task) => sum + (Number(task.points) || 0),
     0,
   );
+
   const donePoints = sprintTasks
     .filter((task) => task.status === "done")
     .reduce((sum, task) => sum + (Number(task.points) || 0), 0);
+
   const progress = totalPoints
     ? Math.round((donePoints / totalPoints) * 100)
     : 0;
+
   const plannedPoints = selectedSprint?.capacity || 0;
 
   const saveSprint = (value) => {
@@ -409,13 +428,21 @@ export default function SprintsPage({ tasks = EMPTY_TASKS, setTasks }) {
         <div className="mb-5 flex gap-2 border-b border-slate-200 dark:border-gray-700 transition-colors">
           <button
             onClick={() => setView("overview")}
-            className={`border-b-2 px-3 py-2 text-sm font-medium transition-colors ${view === "overview" ? "border-violet-600 text-violet-700 dark:text-violet-400" : "border-transparent text-slate-500 dark:text-gray-400 hover:text-slate-800 dark:hover:text-gray-200"}`}
+            className={`border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
+              view === "overview"
+                ? "border-violet-600 text-violet-700 dark:text-violet-400"
+                : "border-transparent text-slate-500 dark:text-gray-400 hover:text-slate-800 dark:hover:text-gray-200"
+            }`}
           >
             Обзор
           </button>
           <button
             onClick={() => setView("planning")}
-            className={`border-b-2 px-3 py-2 text-sm font-medium transition-colors ${view === "planning" ? "border-violet-600 text-violet-700 dark:text-violet-400" : "border-transparent text-slate-500 dark:text-gray-400 hover:text-slate-800 dark:hover:text-gray-200"}`}
+            className={`border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
+              view === "planning"
+                ? "border-violet-600 text-violet-700 dark:text-violet-400"
+                : "border-transparent text-slate-500 dark:text-gray-400 hover:text-slate-800 dark:hover:text-gray-200"
+            }`}
           >
             Планирование
           </button>
@@ -442,14 +469,22 @@ export default function SprintsPage({ tasks = EMPTY_TASKS, setTasks }) {
                     <button
                       key={sprint.id}
                       onClick={() => setSelectedId(sprint.id)}
-                      className={`w-full rounded-lg border p-3 text-left transition-colors ${active ? "border-violet-400 bg-violet-50 dark:bg-violet-900/20 dark:border-violet-700" : "border-slate-200 dark:border-gray-700 hover:border-violet-200 dark:hover:border-violet-800 hover:bg-slate-50 dark:hover:bg-gray-800"}`}
+                      className={`w-full rounded-lg border p-3 text-left transition-colors ${
+                        active
+                          ? "border-violet-400 bg-violet-50 dark:bg-violet-900/20 dark:border-violet-700"
+                          : "border-slate-200 dark:border-gray-700 hover:border-violet-200 dark:hover:border-violet-800 hover:bg-slate-50 dark:hover:bg-gray-800"
+                      }`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-sm font-semibold text-slate-800 dark:text-gray-200">
                           {sprint.name}
                         </span>
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] transition-colors ${sprint.status === "Активен" ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400" : "bg-slate-100 text-slate-500 dark:bg-gray-700 dark:text-gray-400"}`}
+                          className={`rounded-full px-2 py-0.5 text-[10px] transition-colors ${
+                            sprint.status === "Активен"
+                              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
+                              : "bg-slate-100 text-slate-500 dark:bg-gray-700 dark:text-gray-400"
+                          }`}
                         >
                           {sprint.status}
                         </span>
@@ -500,6 +535,7 @@ export default function SprintsPage({ tasks = EMPTY_TASKS, setTasks }) {
                     Редактировать
                   </button>
                 </div>
+
                 <div className="mt-4">
                   <p className="text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-gray-500">
                     Цель спринта
@@ -508,6 +544,7 @@ export default function SprintsPage({ tasks = EMPTY_TASKS, setTasks }) {
                     {selectedSprint?.goal || "Цель пока не указана."}
                   </p>
                 </div>
+
                 <div className="mt-5 grid gap-4 sm:grid-cols-3">
                   <div>
                     <div className="text-2xl font-semibold text-slate-900 dark:text-white">
@@ -534,6 +571,7 @@ export default function SprintsPage({ tasks = EMPTY_TASKS, setTasks }) {
                     </div>
                   </div>
                 </div>
+
                 <div className="mt-4">
                   <ProgressBar value={progress} />
                 </div>
@@ -576,9 +614,11 @@ export default function SprintsPage({ tasks = EMPTY_TASKS, setTasks }) {
                   Редактировать
                 </button>
               </div>
+
               <p className="mt-3 text-sm text-slate-700 dark:text-gray-300">
                 {selectedSprint?.goal || "Цель спринта не указана."}
               </p>
+
               <div className="mt-4 flex items-center justify-between text-xs text-slate-500 dark:text-gray-400">
                 <span>
                   {sprintTasks.length} задач · {totalPoints} SP
@@ -602,7 +642,11 @@ export default function SprintsPage({ tasks = EMPTY_TASKS, setTasks }) {
             <div className="grid items-start gap-4 xl:grid-cols-2">
               <section
                 {...dropProps("backlog")}
-                className={`overflow-hidden rounded-xl border bg-white dark:bg-[#20232B] transition-colors ${dragOver === "backlog" ? "border-violet-400 ring-2 ring-violet-100 dark:ring-violet-900/30" : "border-slate-200 dark:border-gray-700"}`}
+                className={`overflow-hidden rounded-xl border bg-white dark:bg-[#20232B] transition-colors ${
+                  dragOver === "backlog"
+                    ? "border-violet-400 ring-2 ring-violet-100 dark:ring-violet-900/30"
+                    : "border-slate-200 dark:border-gray-700"
+                }`}
               >
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-gray-700 px-4 py-3">
                   <h3 className="font-semibold text-slate-900 dark:text-white">
@@ -639,7 +683,11 @@ export default function SprintsPage({ tasks = EMPTY_TASKS, setTasks }) {
 
               <section
                 {...dropProps("sprint")}
-                className={`overflow-hidden rounded-xl border bg-white dark:bg-[#20232B] transition-colors ${dragOver === "sprint" ? "border-violet-400 ring-2 ring-violet-100 dark:ring-violet-900/30" : "border-slate-200 dark:border-gray-700"}`}
+                className={`overflow-hidden rounded-xl border bg-white dark:bg-[#20232B] transition-colors ${
+                  dragOver === "sprint"
+                    ? "border-violet-400 ring-2 ring-violet-100 dark:ring-violet-900/30"
+                    : "border-slate-200 dark:border-gray-700"
+                }`}
               >
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-gray-700 px-4 py-3">
                   <h3 className="font-semibold text-slate-900 dark:text-white">
@@ -660,12 +708,14 @@ export default function SprintsPage({ tasks = EMPTY_TASKS, setTasks }) {
                     ))
                   ) : (
                     <div className="m-4 flex min-h-44 items-center justify-center rounded-lg border border-dashed border-violet-300 dark:border-violet-700 bg-violet-50 dark:bg-violet-900/20 px-6 text-center text-sm text-violet-500 dark:text-violet-400 transition-colors">
-                      Перетащите задачу из Backlog в спринт →
+                      Перейдите в раздел Backlog и перетащите задачу в данный
+                      спринт
                     </div>
                   )}
                 </div>
               </section>
             </div>
+
             <p className="mt-3 text-xs text-slate-400 dark:text-gray-500 transition-colors">
               Перетаскивайте задачи между колонками. Изменения сохраняются в
               общем состоянии приложения.

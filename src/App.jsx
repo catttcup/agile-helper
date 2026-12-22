@@ -92,6 +92,9 @@ function AppLayout() {
   const [aiContext, setAiContext] = useState(null);
   const [selectedTask, setSelectedTask] = useState(null);
   const [globalTasks, setGlobalTasks] = useState(emptyTasks);
+  const [selectedProjectId, setSelectedProjectId] = useState(
+    getSelectedProject()?.id,
+  );
 
   // Загружаем задачи с бэкенда при монтировании
   useEffect(() => {
@@ -106,7 +109,7 @@ function AppLayout() {
       }
     }
     loadTasks();
-  }, []);
+  }, [selectedProjectId]);
 
   const openAI = () => {
     setAiContext(null);

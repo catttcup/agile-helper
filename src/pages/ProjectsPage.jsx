@@ -16,18 +16,20 @@ export default function ProjectsPage() {
 
   // Загрузка проектов с бэкенда
   useEffect(() => {
-    async function load() {
+    async function loadProjects() {
+      setLoading(true);
       try {
-        const data = await getProjects();
+        const token = getToken();
+        if (!token) return;
+        const data = await apiRequest("/api/projects", { token });
         setProjects(data || []);
-        if (data.length === 0) setShowCreate(true);
       } catch (err) {
-        console.error("Ошибка загрузки проектов", err);
+        console.error("Не удалось загрузить проекты", err);
       } finally {
-        setIsLoading(false);
+        setLoading(false);
       }
     }
-    load();
+    loadProjects();
   }, []);
 
   const filtered = projects.filter((p) =>

@@ -11,13 +11,17 @@ import {
   BarChart2,
   RefreshCw,
   Calendar,
+  Plus,
+  Trash2,
+  Save,
 } from "lucide-react";
-
-const ASSIGNEES = [
-  { id: "АК", name: "Анна Ким" },
-  { id: "МС", name: "Мария Соколова" },
-  { id: "ДК", name: "Дмитрий Козлов" },
-];
+import { getInitials, getAvatarColor } from "../../utils/avatar";
+import {
+  normalizePriority,
+  priorityToBackend,
+  PRIORITY_ORDER,
+  PRIORITY_COLORS,
+} from "../../utils/priority";
 
 export default function TaskDetailSheet({
   isOpen,
@@ -29,25 +33,26 @@ export default function TaskDetailSheet({
   onUpdateTask,
 }) {
   const [commentText, setCommentText] = useState("");
-  const [isEditingDesc, setIsEditingDesc] = useState(false);
-  const [descDraft, setDescDraft] = useState("");
+  const [isEditing, setIsEditing] = useState(false);
+  const [editData, setEditData] = useState({
+    description: "",
+    assignee: "",
+    deadline: "",
+    checklist: [],
+    priority: "Средний",
+  });
   const [newChecklistItem, setNewChecklistItem] = useState("");
-  const [editAssignee, setEditAssignee] = useState("");
-  const [editDeadline, setEditDeadline] = useState("");
 
   useEffect(() => {
     if (task) {
-      setDescDraft(task.description || "");
-      setEditAssignee(task.assignee || "АК");
-      setEditDeadline(
-        task.deadline
-          ? String(task.deadline).slice(0, 10)
-          : task.due_date
-            ? String(task.due_date).slice(0, 10)
-            : "",
-      );
-      setIsEditingDesc(false);
-      setNewChecklistItem("");
+      setEditData({
+        description: task.description || "",
+        assignee: task.assignee || "",
+        deadline: task.deadline || "",
+        checklist: task.checklist || [],
+        priority: normalizePriority(task.priority),
+      });
+      setIsEditing(false);
     }
   }, [task]);
 
@@ -63,42 +68,61 @@ export default function TaskDetailSheet({
     });
   };
 
-  const getAssigneeName = (initials) => {
-    const found = ASSIGNEES.find((u) => u.id === initials);
-    if (found) return found.name;
+  const getAssigneeName = (assignee) => {
+    if (!assignee) return "Не назначен";
+    if (typeof assignee === "object") {
+      return (
+        assignee.name || assignee.username || assignee.email || "Не назначен"
+      );
+    }
     const users = {
       АК: "Анна Ким",
       МС: "Мария Соколова",
       ДК: "Дмитрий Козлов",
     };
-    return users[initials] || initials || "Не назначен";
+    return users[assignee] || assignee;
   };
 
-  const taskKey = task.task_id || task.id;
-
-  const handleSaveDescription = () => {
-    onUpdateTask?.(taskKey, { description: descDraft });
-    setIsEditingDesc(false);
+  const handleSave = () => {
+    if (onUpdateTask) {
+      onUpdateTask(task.id, {
+        ...editData,
+        priority: priorityToBackend(editData.priority),
+      });
+    }
+    setIsEditing(false);
   };
 
-  const handleAddChecklistItem = () => {
-    const text = newChecklistItem.trim();
-    if (!text) return;
+  const handleCancel = () => {
+    setEditData({
+      description: task.description || "",
+      assignee: task.assignee || "",
+      deadline: task.deadline || "",
+      checklist: task.checklist || [],
+      priority: normalizePriority(task.priority),
+    });
+    setIsEditing(false);
+  };
+
+  const addChecklistItem = () => {
+    if (!newChecklistItem.trim()) return;
     const newItem = {
-      id: Date.now(),
-      text,
+      id: `temp-${Date.now()}`,
+      text: newChecklistItem.trim(),
       completed: false,
     };
-    onUpdateTask?.(taskKey, {
-      checklist: [...(task.checklist || []), newItem],
-    });
+    setEditData((prev) => ({
+      ...prev,
+      checklist: [...prev.checklist, newItem],
+    }));
     setNewChecklistItem("");
   };
 
-  const handleRemoveChecklistItem = (itemId) => {
-    onUpdateTask?.(taskKey, {
-      checklist: (task.checklist || []).filter((c) => c.id !== itemId),
-    });
+  const removeChecklistItem = (itemId) => {
+    setEditData((prev) => ({
+      ...prev,
+      checklist: prev.checklist.filter((item) => item.id !== itemId),
+    }));
   };
 
   return (
@@ -165,21 +189,26 @@ export default function TaskDetailSheet({
                   />{" "}
                   Исполнитель
                 </span>
-                <select
-                  value={editAssignee}
-                  onChange={(e) => {
-                    setEditAssignee(e.target.value);
-                    onUpdateTask?.(taskKey, { assignee: e.target.value });
-                  }}
-                  className="text-sm text-gray-900 dark:text-gray-100 font-medium bg-transparent border border-transparent hover:border-gray-200 dark:hover:border-gray-600 rounded px-1 py-0.5 focus:outline-none focus:border-indigo-500"
-                >
-                  {ASSIGNEES.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.name} ({u.id})
-                    </option>
-                  ))}
-                </select>
+                {isEditing ? (
+                  <select
+                    value={editData.assignee}
+                    onChange={(e) =>
+                      setEditData({ ...editData, assignee: e.target.value })
+                    }
+                    className="flex-1 px-2 py-1 bg-gray-50 dark:bg-[#22252D] border border-gray-200 dark:border-gray-600 rounded text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <option value="">Не назначен</option>
+                    <option value="АК">Анна Ким</option>
+                    <option value="МС">Мария Соколова</option>
+                    <option value="ДК">Дмитрий Козлов</option>
+                  </select>
+                ) : (
+                  <span className="text-gray-900 dark:text-gray-100 font-medium">
+                    {getAssigneeName(task.assignee)}
+                  </span>
+                )}
               </div>
+
               <div className="flex items-center gap-3">
                 <span className="text-gray-500 dark:text-gray-400 w-32 flex items-center gap-2 whitespace-nowrap">
                   <Circle
@@ -192,6 +221,7 @@ export default function TaskDetailSheet({
                   {task.points} SP
                 </span>
               </div>
+
               <div className="flex items-center gap-3">
                 <span className="text-gray-500 dark:text-gray-400 w-32 flex items-center gap-2 whitespace-nowrap">
                   <Folder
@@ -204,6 +234,7 @@ export default function TaskDetailSheet({
                   Рабочее пространство
                 </span>
               </div>
+
               <div className="flex items-center gap-3">
                 <span className="text-gray-500 dark:text-gray-400 w-32 flex items-center gap-2 whitespace-nowrap">
                   <Tag size={16} className="text-gray-400 dark:text-gray-500" />{" "}
@@ -229,6 +260,7 @@ export default function TaskDetailSheet({
             </div>
 
             <div className="flex flex-col gap-4">
+              {/* ПРИОРИТЕТ — ИСПРАВЛЕННЫЙ БЛОК */}
               <div className="flex items-center gap-3">
                 <span className="text-gray-500 dark:text-gray-400 w-32 flex items-center gap-2 whitespace-nowrap">
                   <BarChart2
@@ -237,12 +269,34 @@ export default function TaskDetailSheet({
                   />{" "}
                   Приоритет
                 </span>
-                <span
-                  className={`font-medium ${task.priority === "Высокий" ? "text-[#D89836]" : "text-gray-900 dark:text-gray-100"}`}
-                >
-                  {task.priority}
-                </span>
+                {isEditing ? (
+                  <select
+                    value={editData.priority}
+                    onChange={(e) =>
+                      setEditData({ ...editData, priority: e.target.value })
+                    }
+                    className="flex-1 px-2 py-1 bg-gray-50 dark:bg-[#22252D] border border-gray-200 dark:border-gray-600 rounded text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    {PRIORITY_ORDER.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span
+                    className="font-medium"
+                    style={{
+                      color:
+                        PRIORITY_COLORS[normalizePriority(task.priority)] ||
+                        "inherit",
+                    }}
+                  >
+                    {normalizePriority(task.priority)}
+                  </span>
+                )}
               </div>
+
               <div className="flex items-center gap-3">
                 <span className="text-gray-500 dark:text-gray-400 w-32 flex items-center gap-2 whitespace-nowrap">
                   <RefreshCw
@@ -255,6 +309,7 @@ export default function TaskDetailSheet({
                   Спринт 1
                 </span>
               </div>
+
               <div className="flex items-center gap-3">
                 <span className="text-gray-500 dark:text-gray-400 w-32 flex items-center gap-2 whitespace-nowrap">
                   <Calendar
@@ -263,17 +318,24 @@ export default function TaskDetailSheet({
                   />{" "}
                   Срок
                 </span>
-                <input
-                  type="date"
-                  value={editDeadline}
-                  onChange={(e) => {
-                    setEditDeadline(e.target.value);
-                    onUpdateTask?.(taskKey, {
-                      deadline: e.target.value || null,
-                    });
-                  }}
-                  className="text-sm text-orange-400 font-medium bg-transparent border border-transparent hover:border-gray-200 dark:hover:border-gray-600 rounded px-1 py-0.5 focus:outline-none focus:border-indigo-500 dark:[color-scheme:dark]"
-                />
+                {isEditing ? (
+                  <input
+                    type="date"
+                    value={
+                      editData.deadline
+                        ? String(editData.deadline).split("T")[0]
+                        : ""
+                    }
+                    onChange={(e) =>
+                      setEditData({ ...editData, deadline: e.target.value })
+                    }
+                    className="flex-1 px-2 py-1 bg-gray-50 dark:bg-[#22252D] border border-gray-200 dark:border-gray-600 rounded text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                ) : (
+                  <span className="text-orange-400 font-medium whitespace-nowrap">
+                    {formatDate(task.deadline)}
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -286,45 +348,45 @@ export default function TaskDetailSheet({
               <h3 className="font-bold text-gray-900 dark:text-white">
                 Описание
               </h3>
-              <div className="flex gap-2 text-xs text-gray-400 dark:text-gray-500">
-                <button className="hover:text-gray-700 dark:hover:text-gray-300">
-                  Markdown
-                </button>
-                <span>·</span>
-                {isEditingDesc ? (
-                  <>
-                    <button
-                      onClick={handleSaveDescription}
-                      className="text-indigo-600 hover:text-indigo-700 font-medium"
-                    >
-                      Сохранить
-                    </button>
-                    <button
-                      onClick={() => {
-                        setDescDraft(task.description || "");
-                        setIsEditingDesc(false);
-                      }}
-                      className="hover:text-gray-700 dark:hover:text-gray-300"
-                    >
-                      Отмена
-                    </button>
-                  </>
-                ) : (
+              {!isEditing ? (
+                <div className="flex gap-2 text-xs text-gray-400 dark:text-gray-500">
+                  <button className="hover:text-gray-700 dark:hover:text-gray-300">
+                    Markdown
+                  </button>
+                  <span>·</span>
                   <button
-                    onClick={() => setIsEditingDesc(true)}
-                    className="hover:text-gray-700 dark:hover:text-gray-300"
+                    onClick={() => setIsEditing(true)}
+                    className="hover:text-indigo-600 dark:hover:text-indigo-400 font-medium"
                   >
                     Редактировать
                   </button>
-                )}
-              </div>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <button
+                    onClick={handleCancel}
+                    className="px-3 py-1 text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors"
+                  >
+                    Отмена
+                  </button>
+                  <button
+                    onClick={handleSave}
+                    className="px-3 py-1 text-xs font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-md transition-colors flex items-center gap-1"
+                  >
+                    <Save size={12} /> Сохранить
+                  </button>
+                </div>
+              )}
             </div>
-            {isEditingDesc ? (
+
+            {isEditing ? (
               <textarea
-                value={descDraft}
-                onChange={(e) => setDescDraft(e.target.value)}
-                rows={4}
-                className="w-full px-3 py-2 border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#22252D] text-gray-900 dark:text-gray-100 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                value={editData.description}
+                onChange={(e) =>
+                  setEditData({ ...editData, description: e.target.value })
+                }
+                className="w-full min-h-[120px] p-3 bg-gray-50 dark:bg-[#22252D] border border-gray-200 dark:border-gray-600 rounded-lg text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y"
+                placeholder="Добавьте описание задачи..."
               />
             ) : (
               <div className="text-sm text-gray-700 dark:text-gray-300 leading-relaxed min-h-[80px]">
@@ -348,45 +410,59 @@ export default function TaskDetailSheet({
                 Критерии готовности
               </h3>
               <span className="text-xs text-gray-400 dark:text-gray-500">
-                {task.checklist?.filter((c) => c.completed).length || 0} из{" "}
-                {task.checklist?.length || 0}
+                {editData.checklist.filter((c) => c.completed).length} из{" "}
+                {editData.checklist.length}
               </span>
             </div>
 
-            {task.checklist && task.checklist.length > 0 && (
+            {editData.checklist.length > 0 && (
               <div className="w-full h-1 bg-gray-100 dark:bg-gray-700 rounded-full mb-2 overflow-hidden">
                 <div
                   className="h-full bg-indigo-500 rounded-full transition-all"
                   style={{
-                    width: `${(task.checklist.filter((c) => c.completed).length / task.checklist.length) * 100}%`,
+                    width: `${(editData.checklist.filter((c) => c.completed).length / editData.checklist.length) * 100}%`,
                   }}
                 ></div>
               </div>
             )}
 
             <div className="flex flex-col gap-2">
-              {task.checklist && task.checklist.length > 0 ? (
-                task.checklist.map((item) => (
+              {editData.checklist.length > 0 ? (
+                editData.checklist.map((item) => (
                   <div key={item.id} className="flex items-start gap-3 group">
                     <input
                       type="checkbox"
                       checked={item.completed}
-                      onChange={() => onToggleChecklist(taskKey, item.id)}
+                      onChange={() => {
+                        if (isEditing) {
+                          setEditData((prev) => ({
+                            ...prev,
+                            checklist: prev.checklist.map((i) =>
+                              i.id === item.id
+                                ? { ...i, completed: !i.completed }
+                                : i,
+                            ),
+                          }));
+                        } else {
+                          onToggleChecklist(task.id, item.id);
+                        }
+                      }}
                       className="mt-0.5 w-4 h-4 text-indigo-600 border-gray-300 dark:border-gray-600 rounded focus:ring-indigo-500 cursor-pointer dark:bg-[#22252D]"
                     />
                     <span
-                      className={`text-sm flex-1 ${item.completed ? "text-gray-400 dark:text-gray-500 line-through" : "text-gray-700 dark:text-gray-300"}`}
+                      className={`flex-1 text-sm ${item.completed ? "text-gray-400 dark:text-gray-500 line-through" : "text-gray-700 dark:text-gray-300"}`}
                     >
                       {item.text}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveChecklistItem(item.id)}
-                      className="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500 transition-opacity"
-                      title="Удалить"
-                    >
-                      <X size={14} />
-                    </button>
+                    {isEditing && (
+                      <button
+                        onClick={() => removeChecklistItem(item.id)}
+                        className="text-gray-400 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100"
+                        title="Удалить пункт"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
                   </div>
                 ))
               ) : (
@@ -394,29 +470,31 @@ export default function TaskDetailSheet({
                   Нет критериев готовности.
                 </p>
               )}
-            </div>
 
-            <div className="flex gap-2 mt-1">
-              <input
-                type="text"
-                value={newChecklistItem}
-                onChange={(e) => setNewChecklistItem(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    handleAddChecklistItem();
-                  }
-                }}
-                placeholder="Новый критерий..."
-                className="flex-1 px-3 py-1.5 text-sm border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#22252D] text-gray-900 dark:text-gray-100 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500"
-              />
-              <button
-                type="button"
-                onClick={handleAddChecklistItem}
-                className="px-3 py-1.5 bg-indigo-500 text-white rounded-md text-sm hover:bg-indigo-600"
-              >
-                +
-              </button>
+              {isEditing && (
+                <div className="flex items-center gap-2 mt-2">
+                  <input
+                    type="text"
+                    value={newChecklistItem}
+                    onChange={(e) => setNewChecklistItem(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addChecklistItem();
+                      }
+                    }}
+                    placeholder="Добавить новый пункт..."
+                    className="flex-1 px-3 py-1.5 bg-gray-50 dark:bg-[#22252D] border border-gray-200 dark:border-gray-600 rounded text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                  <button
+                    onClick={addChecklistItem}
+                    className="p-1.5 text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 rounded transition-colors"
+                    title="Добавить"
+                  >
+                    <Plus size={18} />
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -431,8 +509,10 @@ export default function TaskDetailSheet({
             {task.comments && task.comments.length > 0 ? (
               task.comments.map((comment) => (
                 <div key={comment.id} className="flex gap-3">
-                  <div className="w-6 h-6 bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0">
-                    {comment.author}
+                  <div
+                    className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 overflow-hidden ${getAvatarColor(comment.author)}`}
+                  >
+                    {getInitials(comment.author)}
                   </div>
                   <div className="flex flex-col">
                     <div className="flex items-center gap-2 mb-1">
@@ -464,7 +544,7 @@ export default function TaskDetailSheet({
                   if (e.key === "Enter" && !e.shiftKey) {
                     e.preventDefault();
                     if (commentText.trim()) {
-                      onAddComment(taskKey, commentText);
+                      onAddComment(task.id, commentText);
                       setCommentText("");
                     }
                   }
@@ -476,7 +556,7 @@ export default function TaskDetailSheet({
                 type="button"
                 onClick={() => {
                   if (commentText.trim()) {
-                    onAddComment(taskKey, commentText);
+                    onAddComment(task.id, commentText);
                     setCommentText("");
                   }
                 }}

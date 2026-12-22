@@ -49,6 +49,7 @@ export default function AIChatPanel({
 
   if (!isOpen) return null;
 
+  // === Фидбек 👍 / 👎 ===
   const handleFeedback = async (messageId, rating) => {
     try {
       const token = getToken();
@@ -58,7 +59,6 @@ export default function AIChatPanel({
         body: { message_id: messageId, rating },
       });
       setFeedback((prev) => ({ ...prev, [messageId]: rating }));
-
       if (rating === "not_useful") {
         setSubtasks([]);
       }
@@ -67,15 +67,13 @@ export default function AIChatPanel({
     }
   };
 
+  // === Отправка сообщения (декомпозиция) ===
   const handleSend = async (text) => {
     if (!text.trim() || isTyping) return;
-
     const userMessage = { id: Date.now(), role: "user", text };
     setMessages((prev) => [...prev, userMessage]);
     setInput("");
     setIsTyping(true);
-
-    // Сбрасываем любые предыдущие подзадачи перед новым запросом
     setSubtasks([]);
     setSubtasksMessageId(null);
 
@@ -87,21 +85,18 @@ export default function AIChatPanel({
         body: {
           prompt: text,
           context_task_id: contextTask?.task_id || contextTask?.id || null,
+          project_id: contextTask?.project_id || null,
         },
       });
-
       const aiSubtasks = response.subtasks || [];
       const newSubtasks = aiSubtasks.map((st, idx) => ({
         ...st,
         id: `temp-${idx}-${Date.now()}`,
         checked: true,
       }));
-
       const assistantMessageId = Date.now() + 1;
-
       setSubtasks(newSubtasks);
       setSubtasksMessageId(assistantMessageId);
-
       setMessages((prev) => [
         ...prev,
         {
@@ -125,6 +120,188 @@ export default function AIChatPanel({
     }
   };
 
+  // === Оценить задачу ===
+  const handleEstimate = async () => {
+    if (!contextTask) return;
+    setIsTyping(true);
+    try {
+      const token = getToken();
+      const res = await apiRequest("/api/assistant/estimate", {
+        method: "POST",
+        token,
+        body: { task_id: contextTask.task_id || contextTask.id },
+      });
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: Date.now(),
+          role: "assistant",
+          text: res.message || "Оценка получена.",
+          message_id: res.message_id,
+          action: "estimate",
+          estimate: res,
+        },
+      ]);
+    } catch (err) {
+      setMessages((prev) => [
+        ...prev,
+        { id: Date.now(), role: "assistant", text: `Ошибка: ${err.message}` },
+      ]);
+    } finally {
+      setIsTyping(false);
+    }
+  };
+
+  // === Найти зависимости ===
+  const handleDependencies = async () => {
+    if (!contextTask) return;
+    setIsTyping(true);
+    try {
+      const token = getToken();
+      const res = await apiRequest("/api/assistant/dependencies", {
+        method: "POST",
+        token,
+        body: {
+          project_id: contextTask.project_id,
+          sprint_id: contextTask.sprint_id || contextTask.sprintId || 1,
+        },
+      });
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: Date.now(),
+          role: "assistant",
+          text: res.message || "Зависимости найдены.",
+          message_id: res.message_id,
+        },
+      ]);
+    } catch (err) {
+      setMessages((prev) => [
+        ...prev,
+        { id: Date.now(), role: "assistant", text: `Ошибка: ${err.message}` },
+      ]);
+    } finally {
+      setIsTyping(false);
+    }
+  };
+
+  // === Проверить риски ===
+  const handleRisks = async () => {
+    setIsTyping(true);
+    try {
+      const token = getToken();
+      const res = await apiRequest("/api/assistant/risks", {
+        method: "POST",
+        token,
+        body: {
+          project_id: contextTask?.project_id,
+          sprint_id: contextTask?.sprint_id || contextTask?.sprintId || 1,
+        },
+      });
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: Date.now(),
+          role: "assistant",
+          text: res.message || "Риски проанализированы.",
+          message_id: res.message_id,
+        },
+      ]);
+    } catch (err) {
+      setMessages((prev) => [
+        ...prev,
+        { id: Date.now(), role: "assistant", text: `Ошибка: ${err.message}` },
+      ]);
+    } finally {
+      setIsTyping(false);
+    }
+  };
+
+  // === Кому назначить ===
+  const handleAssign = async () => {
+    if (!contextTask) return;
+    setIsTyping(true);
+    try {
+      const token = getToken();
+      const res = await apiRequest("/api/assistant/assign", {
+        method: "POST",
+        token,
+        body: { task_id: contextTask.task_id || contextTask.id },
+      });
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: Date.now(),
+          role: "assistant",
+          text:
+            res.message ||
+            `Рекомендация: пользователь #${res.recommended_user_id}. ${res.reason}`,
+          message_id: res.message_id,
+          action: "assign",
+          assign: res,
+        },
+      ]);
+    } catch (err) {
+      setMessages((prev) => [
+        ...prev,
+        { id: Date.now(), role: "assistant", text: `Ошибка: ${err.message}` },
+      ]);
+    } finally {
+      setIsTyping(false);
+    }
+  };
+
+  // === Применить оценку (story_points) ===
+  const handleApplyEstimate = async (msg) => {
+    try {
+      const token = getToken();
+      const points = msg.estimate?.story_points || msg.estimate?.points;
+      if (!points) return;
+      await apiRequest(`/api/tasks/${contextTask.task_id || contextTask.id}`, {
+        method: "PATCH",
+        token,
+        body: { story_points: points },
+      });
+      if (onTasksUpdated) onTasksUpdated();
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: Date.now(),
+          role: "assistant",
+          text: `✅ Оценка ${points} SP применена.`,
+        },
+      ]);
+    } catch (err) {
+      alert(`Ошибка: ${err.message}`);
+    }
+  };
+
+  // === Применить назначение ===
+  const handleApplyAssign = async (msg) => {
+    try {
+      const token = getToken();
+      const userId = msg.assign?.recommended_user_id;
+      if (!userId) return;
+      await apiRequest(`/api/tasks/${contextTask.task_id || contextTask.id}`, {
+        method: "PATCH",
+        token,
+        body: { user_id: userId },
+      });
+      if (onTasksUpdated) onTasksUpdated();
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: Date.now(),
+          role: "assistant",
+          text: `✅ Исполнитель назначен.`,
+        },
+      ]);
+    } catch (err) {
+      alert(`Ошибка: ${err.message}`);
+    }
+  };
+
+  // === Подзадачи ===
   const toggleSubtask = (id) => {
     setSubtasks((prev) =>
       prev.map((st) => (st.id === id ? { ...st, checked: !st.checked } : st)),
@@ -140,16 +317,17 @@ export default function AIChatPanel({
   const handleApplySubtasks = async () => {
     const selected = subtasks.filter((st) => st.checked);
     if (selected.length === 0) return alert("Выберите хотя бы одну подзадачу");
-
     setIsApplying(true);
     try {
       const token = getToken();
       await apiRequest("/api/tasks/bulk", {
         method: "POST",
         token,
-        body: { tasks: selected.map(({ checked, ...rest }) => rest) },
+        body: {
+          tasks: selected.map(({ checked, ...rest }) => rest),
+          project_id: contextTask?.project_id || null,
+        },
       });
-
       setMessages((prev) => [
         ...prev,
         {
@@ -158,10 +336,8 @@ export default function AIChatPanel({
           text: `✅ Создано подзадач: ${selected.length}.`,
         },
       ]);
-
       setSubtasks([]);
       setSubtasksMessageId(null);
-
       if (onTasksUpdated) onTasksUpdated();
     } catch (error) {
       alert(`Ошибка применения: ${error.message}`);
@@ -203,12 +379,14 @@ export default function AIChatPanel({
           </button>
         </div>
 
-        {/* Лента */}
+        {/* Лента сообщений */}
         <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-4 bg-white dark:bg-[#1C1F26]">
           {messages.map((msg) => (
             <div
               key={msg.id}
-              className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
+              className={`flex ${
+                msg.role === "user" ? "justify-end" : "justify-start"
+              }`}
             >
               <div className="max-w-[85%] w-full">
                 <div
@@ -221,7 +399,7 @@ export default function AIChatPanel({
                   {msg.text}
                 </div>
 
-                {/* Кнопки фидбека */}
+                {/* Кнопки фидбека 👍 / 👎 */}
                 {msg.role === "assistant" && msg.message_id && (
                   <div className="flex gap-2 mt-2">
                     <button
@@ -249,7 +427,32 @@ export default function AIChatPanel({
                   </div>
                 )}
 
-                {/* Карточки подзадач — только для сообщения, к которому они относятся */}
+                {/* Кнопка "Применить оценку" */}
+                {msg.role === "assistant" &&
+                  msg.action === "estimate" &&
+                  msg.estimate && (
+                    <button
+                      onClick={() => handleApplyEstimate(msg)}
+                      className="mt-2 px-3 py-1.5 bg-indigo-600 text-white rounded-lg text-xs font-medium hover:bg-indigo-700"
+                    >
+                      ✅ Применить оценку (
+                      {msg.estimate.story_points || msg.estimate.points} SP)
+                    </button>
+                  )}
+
+                {/* Кнопка "Назначить исполнителя" */}
+                {msg.role === "assistant" &&
+                  msg.action === "assign" &&
+                  msg.assign && (
+                    <button
+                      onClick={() => handleApplyAssign(msg)}
+                      className="mt-2 px-3 py-1.5 bg-indigo-600 text-white rounded-lg text-xs font-medium hover:bg-indigo-700"
+                    >
+                      ✅ Назначить исполнителя
+                    </button>
+                  )}
+
+                {/* Карточки подзадач */}
                 {msg.role === "assistant" &&
                   subtasks.length > 0 &&
                   msg.id === subtasksMessageId &&
@@ -286,7 +489,9 @@ export default function AIChatPanel({
                         >
                           {isApplying
                             ? "Применяю..."
-                            : `Применить выбранные (${subtasks.filter((s) => s.checked).length})`}
+                            : `Применить выбранные (${
+                                subtasks.filter((s) => s.checked).length
+                              })`}
                         </button>
                         <button
                           onClick={() => handleRejectSubtasks(msg.message_id)}
@@ -312,20 +517,42 @@ export default function AIChatPanel({
           )}
         </div>
 
-        {/* Быстрые действия */}
+        {/* Быстрые действия — 5 кнопок */}
         <div className="p-3 border-t border-gray-100 dark:border-gray-700 bg-white dark:bg-[#1C1F26] flex gap-2 overflow-x-auto">
-          <button
-            onClick={() => handleSend("Сгенерируй описание для задачи")}
-            className="shrink-0 px-3 py-1.5 border border-gray-200 dark:border-gray-600 rounded-full text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-50"
-          >
-            Сгенерировать описание
-          </button>
           <button
             onClick={() => handleSend("Разбей задачу на подзадачи")}
             className="shrink-0 px-3 py-1.5 border border-gray-200 dark:border-gray-600 rounded-full text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-50"
           >
-            Разбить на подзадачи
+            🧩 Разбить на подзадачи
           </button>
+          {contextTask && (
+            <>
+              <button
+                onClick={handleEstimate}
+                className="shrink-0 px-3 py-1.5 border border-gray-200 dark:border-gray-600 rounded-full text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-50"
+              >
+                ⏱ Оценить задачу
+              </button>
+              <button
+                onClick={handleDependencies}
+                className="shrink-0 px-3 py-1.5 border border-gray-200 dark:border-gray-600 rounded-full text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-50"
+              >
+                🔗 Найти зависимости
+              </button>
+              <button
+                onClick={handleRisks}
+                className="shrink-0 px-3 py-1.5 border border-gray-200 dark:border-gray-600 rounded-full text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-50"
+              >
+                ⚠️ Проверить риски
+              </button>
+              <button
+                onClick={handleAssign}
+                className="shrink-0 px-3 py-1.5 border border-gray-200 dark:border-gray-600 rounded-full text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-50"
+              >
+                👤 Кому назначить
+              </button>
+            </>
+          )}
         </div>
 
         {/* Инпут */}

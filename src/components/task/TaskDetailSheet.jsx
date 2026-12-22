@@ -22,6 +22,8 @@ import {
   PRIORITY_ORDER,
   PRIORITY_COLORS,
 } from "../../utils/priority";
+import { apiRequest } from "../../api/api";
+import { getToken } from "../../services/authService";
 
 export default function TaskDetailSheet({
   isOpen,
@@ -42,6 +44,16 @@ export default function TaskDetailSheet({
     priority: "Средний",
   });
   const [newChecklistItem, setNewChecklistItem] = useState("");
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editModalData, setEditModalData] = useState({
+    title: "",
+    description: "",
+    assignee: "",
+    priority: "Средний",
+    due_date: "",
+    story_points: 0,
+    sprint_id: 1,
+  });
 
   useEffect(() => {
     if (task) {
@@ -55,6 +67,20 @@ export default function TaskDetailSheet({
       setIsEditing(false);
     }
   }, [task]);
+
+  useEffect(() => {
+    if (isEditModalOpen && task) {
+      setEditModalData({
+        title: task.title || "",
+        description: task.description || "",
+        assignee: task.assignee || "",
+        priority: normalizePriority(task.priority) || "Средний",
+        due_date: task.due_date || task.deadline || "",
+        story_points: task.story_points || task.points || 0,
+        sprint_id: task.sprint_id || task.sprintId || 1,
+      });
+    }
+  }, [isEditModalOpen, task]);
 
   if (!isOpen || !task) return null;
 
@@ -85,8 +111,10 @@ export default function TaskDetailSheet({
 
   const handleSave = () => {
     if (onUpdateTask) {
-      onUpdateTask(task.id, {
-        ...editData,
+      onUpdateTask(task.task_id || task.id, {
+        description: editData.description,
+        assignee: editData.assignee,
+        due_date: editData.deadline || null,
         priority: priorityToBackend(editData.priority),
       });
     }
@@ -102,6 +130,41 @@ export default function TaskDetailSheet({
       priority: normalizePriority(task.priority),
     });
     setIsEditing(false);
+  };
+  const handleSaveEdit = async () => {
+    try {
+      const token = getToken();
+      await apiRequest(`/api/tasks/${task.task_id || task.id}`, {
+        method: "PATCH",
+        token,
+        body: {
+          title: editModalData.title,
+          description: editModalData.description,
+          assignee: editModalData.assignee,
+          priority: priorityToBackend(editModalData.priority),
+          due_date: editModalData.due_date || null,
+          story_points: Number(editModalData.story_points) || 0,
+          sprint_id: Number(editModalData.sprint_id) || 1,
+        },
+      });
+
+      // Обновляем локальный стейт
+      if (onUpdateTask) {
+        onUpdateTask(task.task_id || task.id, {
+          title: editModalData.title,
+          description: editModalData.description,
+          assignee: editModalData.assignee,
+          priority: priorityToBackend(editModalData.priority),
+          due_date: editModalData.due_date || null,
+          story_points: Number(editModalData.story_points) || 0,
+        });
+      }
+
+      setIsEditModalOpen(false);
+    } catch (err) {
+      console.error("Ошибка сохранения:", err);
+      alert("Не удалось сохранить изменения");
+    }
   };
 
   const addChecklistItem = () => {
@@ -173,9 +236,17 @@ export default function TaskDetailSheet({
                 <Sparkles size={14} className="text-indigo-500" /> Спросить ИИ
               </button>
             </div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-              {task.title}
-            </h1>
+            <div className="flex items-center justify-between gap-3">
+              <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+                {task.title}
+              </h1>
+              <button
+                onClick={() => setIsEditModalOpen(true)}
+                className="text-xs font-medium text-gray-500 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors shrink-0"
+              >
+                Редактировать
+              </button>
+            </div>
           </div>
 
           {/* Метаданные */}
@@ -580,6 +651,165 @@ export default function TaskDetailSheet({
           </div>
         </div>
       </div>
+      {/* Модальное окно редактирования */}
+      {isEditModalOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            onClick={() => setIsEditModalOpen(false)}
+          />
+          <div className="relative w-full max-w-2xl bg-white dark:bg-[#1C1F26] rounded-2xl shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="p-6 border-b border-gray-200 dark:border-gray-700">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+                  Редактировать задачу
+                </h2>
+                <button
+                  onClick={() => setIsEditModalOpen(false)}
+                  className="text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+                >
+                  <X size={24} />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  Название задачи
+                </label>
+                <input
+                  type="text"
+                  value={editModalData.title}
+                  onChange={(e) =>
+                    setEditModalData({
+                      ...editModalData,
+                      title: e.target.value,
+                    })
+                  }
+                  className="w-full px-3 py-2 bg-gray-50 dark:bg-[#22252D] border border-gray-200 dark:border-gray-600 rounded-lg text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  Описание
+                </label>
+                <textarea
+                  value={editModalData.description}
+                  onChange={(e) =>
+                    setEditModalData({
+                      ...editModalData,
+                      description: e.target.value,
+                    })
+                  }
+                  rows={4}
+                  className="w-full px-3 py-2 bg-gray-50 dark:bg-[#22252D] border border-gray-200 dark:border-gray-600 rounded-lg text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Исполнитель
+                  </label>
+                  <select
+                    value={editModalData.assignee}
+                    onChange={(e) =>
+                      setEditModalData({
+                        ...editModalData,
+                        assignee: e.target.value,
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-[#22252D] border border-gray-200 dark:border-gray-600 rounded-lg text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <option value="">Не назначен</option>
+                    <option value="АК">Анна Ким</option>
+                    <option value="МС">Мария Соколова</option>
+                    <option value="ДК">Дмитрий Козлов</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Приоритет
+                  </label>
+                  <select
+                    value={editModalData.priority}
+                    onChange={(e) =>
+                      setEditModalData({
+                        ...editModalData,
+                        priority: e.target.value,
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-[#22252D] border border-gray-200 dark:border-gray-600 rounded-lg text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    {["Высокий", "Средний", "Низкий"].map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Срок
+                  </label>
+                  <input
+                    type="date"
+                    value={
+                      editModalData.due_date
+                        ? String(editModalData.due_date).split("T")[0]
+                        : ""
+                    }
+                    onChange={(e) =>
+                      setEditModalData({
+                        ...editModalData,
+                        due_date: e.target.value,
+                      })
+                    }
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-[#22252D] border border-gray-200 dark:border-gray-600 rounded-lg text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Оценка (SP)
+                  </label>
+                  <input
+                    type="number"
+                    value={editModalData.story_points}
+                    onChange={(e) =>
+                      setEditModalData({
+                        ...editModalData,
+                        story_points: Number(e.target.value) || 0,
+                      })
+                    }
+                    min="0"
+                    className="w-full px-3 py-2 bg-gray-50 dark:bg-[#22252D] border border-gray-200 dark:border-gray-600 rounded-lg text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="p-6 border-t border-gray-200 dark:border-gray-700 flex justify-end gap-3">
+              <button
+                onClick={() => setIsEditModalOpen(false)}
+                className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-white dark:bg-[#20232B] border border-gray-200 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+              >
+                Отмена
+              </button>
+              <button
+                onClick={handleSaveEdit}
+                className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 transition-colors"
+              >
+                Сохранить изменения
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

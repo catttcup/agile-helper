@@ -193,9 +193,6 @@ export default function LoginPage() {
                 Войти в Контур
               </button>
             </form>
-            {/* <p className="mt-6 text-center text-xs text-gray-400">
-              Демо-режим: сначала зарегистрируйте аккаунт на этом устройстве.
-            </p> */}
           </div>
         </div>
         <footer className="flex justify-center gap-6 text-xs text-gray-400">

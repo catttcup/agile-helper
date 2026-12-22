@@ -74,12 +74,12 @@ export default function BoardPage({
     e.preventDefault();
   };
 
-  const handleDrop = (e, targetColumnId) => {
+  const handleDrop = async (e, targetColumnId) => {
     console.log("Бросили в:", targetColumnId);
     e.preventDefault();
     if (!draggedTaskId) return;
 
-    // 1. Ищем исходную колонку, где лежит задача (по id или task_id)
+    // 1. Ищем исходную колонку
     const sourceColumn = Object.keys(tasks).find((col) =>
       tasks[col].find(
         (t) => t.id === draggedTaskId || t.task_id === draggedTaskId,
@@ -91,30 +91,39 @@ export default function BoardPage({
       return;
     }
 
-    setTasks((prev) => {
-      // 2. Находим саму задачу
-      const task = prev[sourceColumn].find(
-        (t) => t.id === draggedTaskId || t.task_id === draggedTaskId,
-      );
+    // 2. Находим саму задачу
+    const task = tasks[sourceColumn].find(
+      (t) => t.id === draggedTaskId || t.task_id === draggedTaskId,
+    );
 
-      return {
-        ...prev,
-        // 3. Удаляем её из старой колонки (ВАЖНО: проверяем и id, и task_id)
-        [sourceColumn]: prev[sourceColumn].filter(
-          (t) => t.id !== draggedTaskId && t.task_id !== draggedTaskId,
-        ),
-        // 4. Добавляем в новую
-        [targetColumnId]: [...prev[targetColumnId], task],
-      };
-    });
+    // 3. Оптимистично обновляем UI (сразу меняем колонку)
+    setTasks((prev) => ({
+      ...prev,
+      [sourceColumn]: prev[sourceColumn].filter(
+        (t) => t.id !== draggedTaskId && t.task_id !== draggedTaskId,
+      ),
+      [targetColumnId]: [...prev[targetColumnId], task],
+    }));
+
+    // 4. Отправляем PATCH на бэк, чтобы сохранить статус
+    try {
+      const token = getToken();
+      const realTaskId = task.task_id || task.id;
+      await apiRequest(`/api/tasks/${realTaskId}`, {
+        method: "PATCH",
+        token,
+        body: { status: targetColumnId },
+      });
+    } catch (err) {
+      console.error("Не удалось сохранить перемещение задачи:", err);
+      alert("Не удалось переместить задачу. Попробуйте ещё раз.");
+    }
 
     setDraggedTaskId(null);
   };
 
-  // === РЕДАКТИРОВАНИЕ ЗАДАЧИ ===
   const handleUpdateTask = async (taskId, updatedData) => {
-    // 1. Сначала оптимистично обновляем локальный стейт,
-    //    чтобы UI изменился мгновенно (даже если бэк не сохранит)
+    // 1. Оптимистично обновляем UI (имена полей совпадают с тем, что отдаёт TaskDetailSheet)
     setTasks((prev) => {
       const updated = { ...prev };
       for (const col of Object.keys(updated)) {
@@ -125,8 +134,8 @@ export default function BoardPage({
                 ...t,
                 description: updatedData.description,
                 assignee: updatedData.assignee,
-                deadline: updatedData.deadline,
-                checklist: updatedData.checklist,
+                deadline: updatedData.due_date,
+                priority: updatedData.priority,
               }
             : t,
         );
@@ -134,7 +143,7 @@ export default function BoardPage({
       return updated;
     });
 
-    // 2. Отправляем на бэкенд (snake_case — как в handleCreateTask)
+    // 2. Отправляем PATCH на бэк
     try {
       const token = getToken();
       await apiRequest(`/api/tasks/${taskId}`, {
@@ -142,20 +151,73 @@ export default function BoardPage({
         token,
         body: {
           description: updatedData.description,
-          user_id: updatedData.assignee || null,
-          due_date: updatedData.deadline || null,
-          checklist: updatedData.checklist.map((item) => ({
-            text: item.text,
-            completed: item.completed,
-          })),
+          assignee: updatedData.assignee || "АК",
+          due_date: updatedData.due_date || null,
+          priority: updatedData.priority || "Средний",
         },
       });
     } catch (err) {
-      console.warn(
-        "Бэкенд не сохранил изменения (фронт всё равно обновил UI):",
-        err,
-      );
-      // Не делаем alert — по ТЗ бэк может пока не сохранять
+      console.warn("Бэкенд не сохранил изменения:", err);
+    }
+  };
+  const handleAddComment = async (taskId, text) => {
+    try {
+      const token = getToken();
+      const newComment = await apiRequest(`/api/tasks/${taskId}/comments`, {
+        method: "POST",
+        token,
+        body: { text },
+      });
+      // Добавляем комментарий в нужную задачу локально
+      setTasks((prev) => {
+        const updated = { ...prev };
+        for (const col of Object.keys(updated)) {
+          updated[col] = updated[col].map((t) =>
+            String(t.task_id) === String(taskId) ||
+            String(t.id) === String(taskId)
+              ? { ...t, comments: [...(t.comments || []), newComment] }
+              : t,
+          );
+        }
+        return updated;
+      });
+    } catch (err) {
+      console.error("Не удалось добавить комментарий:", err);
+      alert("Комментарий не сохранён");
+    }
+  };
+
+  // === СОЗДАНИЕ ЗАДАЧИ ===
+  const handleCreateTask = async (newTaskData) => {
+    try {
+      const token = getToken();
+
+      // Отправляем запрос на создание задачи на бэкенд
+      const createdTask = await apiRequest("/api/tasks", {
+        method: "POST",
+        token,
+        body: {
+          title: newTaskData.title,
+          description: newTaskData.description || "",
+          status: targetColumn, // Колонка, в которой нажали "Создать" (todo, inProgress и т.д.)
+          priority: newTaskData.priority || "Средний",
+          points: newTaskData.points || 0,
+          assignee: newTaskData.assignee || "АК",
+          sprint_id: Number(currentSprint),
+        },
+      });
+
+      // Добавляем созданную задачу в локальный стейт нужной колонки
+      setTasks((prev) => ({
+        ...prev,
+        [targetColumn]: [...(prev[targetColumn] || []), createdTask],
+      }));
+
+      // Закрываем модальное окно
+      setIsCreateModalOpen(false);
+    } catch (err) {
+      console.error("Не удалось создать задачу:", err);
+      alert("Ошибка при создании задачи. Проверьте консоль.");
     }
   };
 
@@ -164,7 +226,9 @@ export default function BoardPage({
       return (
         String(task.sprintId) === String(currentSprint) &&
         (filterAssignee ? task.assignee === filterAssignee : true) &&
-        (filterPriority ? task.priority === filterPriority : true) &&
+        (filterPriority
+          ? normalizePriority(task.priority) === filterPriority
+          : true) &&
         (filterLabel ? task.labels?.includes(filterLabel) : true)
       );
     });
@@ -514,7 +578,7 @@ export default function BoardPage({
             : null
         }
         onAskAI={onOpenAIWithTask}
-        onAddComment={() => {}}
+        onAddComment={handleAddComment}
         onToggleChecklist={() => {}}
         onUpdateTask={handleUpdateTask}
       />

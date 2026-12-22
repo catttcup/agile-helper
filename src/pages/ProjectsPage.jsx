@@ -17,16 +17,14 @@ export default function ProjectsPage() {
   // Загрузка проектов с бэкенда
   useEffect(() => {
     async function loadProjects() {
-      setLoading(true);
+      setIsLoading(true);
       try {
-        const token = getToken();
-        if (!token) return;
-        const data = await apiRequest("/api/projects", { token });
+        const data = await getProjects(); // используем уже импортированную функцию
         setProjects(data || []);
       } catch (err) {
         console.error("Не удалось загрузить проекты", err);
       } finally {
-        setLoading(false);
+        setIsLoading(false);
       }
     }
     loadProjects();

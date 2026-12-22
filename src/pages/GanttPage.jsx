@@ -51,7 +51,7 @@ export default function GanttPage() {
     shift * (scale === "week" ? 7 : 30),
   );
   const count = scale === "week" ? 28 : 90;
-  const width = scale === "week" ? 34 : 16;
+  const width = scale === "week" ? 34 : 40;
   const days = Array.from({ length: count }, (_, i) => add(start, i));
 
   if (isLoading) {
@@ -175,7 +175,7 @@ export default function GanttPage() {
                         ? d.getDate()
                         : isFirstDayOfMonth
                           ? new Intl.DateTimeFormat("ru-RU", {
-                              month: "short",
+                              month: "long",
                             }).format(d)
                           : ""}
                     </div>

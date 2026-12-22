@@ -46,7 +46,7 @@ function groupTasksByStatus(tasksArray) {
     // Берем sprint_id из бэкенда и превращаем в sprintId для фронтенда
     const normalizedTask = {
       ...task,
-      sprintId: task.sprintId || task.sprint_id || "1",
+      sprintId: String(task.sprintId || task.sprint_id || "1"),
     };
 
     // Убираем подчеркивание из статуса, если оно есть (на всякий случай)

@@ -92,6 +92,7 @@ export default function BacklogPage({
           epicId: task.epicId || "workspace",
           order: task.order ?? index,
           priority: normalizePriority(task.priority),
+          sprintId: String(task.sprintId || task.sprint_id || "1"),
         })),
       ),
     [tasks],
@@ -106,7 +107,7 @@ export default function BacklogPage({
       (!assignee || task.assignee === assignee) &&
       (!priority || task.priority === priority) &&
       (!label || task.labels?.includes(label)) &&
-      (filterSprint === "all" || task.sprintId === filterSprint)
+      (filterSprint === "all" || String(task.sprintId) === String(filterSprint))
     );
   });
 

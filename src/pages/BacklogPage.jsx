@@ -90,7 +90,7 @@ export default function BacklogPage({
       Object.entries(tasks).flatMap(([status, items]) =>
         (items || []).map((task, index) => ({
           ...task,
-          id: task.id || `PLT-${task.task_id || task.project_id || index}`,
+          id: task.id || task.task_id, //
           status,
           epicId: task.epicId || "workspace",
           order: task.order ?? index,
@@ -250,7 +250,8 @@ export default function BacklogPage({
     setCreatingEpic(false);
   }
 
-  function moveTask(taskId, targetEpic) {
+  async function moveTask(taskId, targetEpic) {
+    // Локальное обновление
     updateTasks((previous) => {
       const next = Object.fromEntries(
         Object.entries(previous).map(([status, items]) => [
@@ -262,10 +263,53 @@ export default function BacklogPage({
       );
       return next;
     });
+
+    // Отправляем PATCH на бэкенд
+    try {
+      const token = getToken();
+      const task = Object.values(tasks)
+        .flat()
+        .find((t) => t.id === taskId || t.task_id === taskId);
+      if (!task) return;
+      const realTaskId = task.task_id || task.id;
+      await apiRequest(`/api/tasks/${realTaskId}`, {
+        method: "PATCH",
+        token,
+        body: { epic_id: targetEpic },
+      });
+    } catch (err) {
+      console.error("Не удалось переместить задачу:", err);
+    }
   }
 
-  function reorderTask(taskId, targetId) {
+  async function reorderTask(taskId, targetId) {
     if (!taskId || !targetId || taskId === targetId) return;
+
+    // Находим текущий статус и индексы
+    const currentStatus = Object.keys(tasks).find((status) =>
+      tasks[status].some((t) => t.id === taskId || t.task_id === taskId),
+    );
+    if (!currentStatus) return;
+
+    const items = tasks[currentStatus];
+    const fromIndex = items.findIndex(
+      (t) => t.id === taskId || t.task_id === taskId,
+    );
+    const toIndex = items.findIndex(
+      (t) => t.id === targetId || t.task_id === targetId,
+    );
+
+    if (fromIndex === -1 || toIndex === -1) return;
+
+    // Вычисляем новый порядок
+    const newItems = [...items];
+    const [moved] = newItems.splice(fromIndex, 1);
+    newItems.splice(toIndex, 0, moved);
+    const newPosition = newItems.findIndex(
+      (t) => t.id === taskId || t.task_id === taskId,
+    );
+
+    // Локальное обновление
     updateTasks((previous) => {
       const next = Object.fromEntries(
         Object.entries(previous).map(([status, items]) => [status, [...items]]),
@@ -274,12 +318,29 @@ export default function BacklogPage({
       const toStatus = getStatus(next, targetId);
       if (fromStatus !== toStatus) return previous;
       const items = next[fromStatus];
-      const fromIndex = items.findIndex((task) => task.id === taskId);
-      const toIndex = items.findIndex((task) => task.id === targetId);
+      const fromIndex = items.findIndex(
+        (task) => task.id === taskId || task.task_id === taskId,
+      );
+      const toIndex = items.findIndex(
+        (task) => task.id === targetId || task.task_id === targetId,
+      );
       const [moved] = items.splice(fromIndex, 1);
       items.splice(toIndex, 0, moved);
       return next;
     });
+
+    // Отправляем PATCH на бэкенд
+    try {
+      const token = getToken();
+      const realTaskId = moved.task_id || moved.id;
+      await apiRequest(`/api/tasks/${realTaskId}`, {
+        method: "PATCH",
+        token,
+        body: { position: newPosition },
+      });
+    } catch (err) {
+      console.error("Не удалось сохранить порядок:", err);
+    }
   }
 
   function openQuickCreate(epicId) {

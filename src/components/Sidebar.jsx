@@ -14,6 +14,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
+import KeyboardShortcutsModal from "./KeyboardShortcutsModal";
 
 const navItems = [
   { name: "Проекты", path: "/projects", icon: FolderKanban },
@@ -27,6 +28,7 @@ const navItems = [
 ];
 
 export default function Sidebar() {
+  const [showShortcuts, setShowShortcuts] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
 
   return (
@@ -73,10 +75,8 @@ export default function Sidebar() {
             className={({ isActive }) =>
               `flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                 isActive
-                  ? // АКТИВНЫЙ ПУНКТ: в светлой — светло-фиолетовый, в темной — темно-фиолетовый
-                    "bg-indigo-50 text-indigo-700 dark:bg-[#302A48] dark:text-[#A99AFB]"
-                  : // ОБЫЧНЫЙ ПУНКТ: в светлой — серый, в темной — светло-серый
-                    "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
+                  ? "bg-indigo-50 text-indigo-700 dark:bg-[#302A48] dark:text-[#A99AFB]"
+                  : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
               } ${isCollapsed ? "justify-center" : ""}`
             }
             title={isCollapsed ? item.name : ""}
@@ -87,10 +87,11 @@ export default function Sidebar() {
         ))}
       </nav>
 
-      {/* Низ: Пригласить + Помощь + Кнопка свернуть */}
+      {/* Низ: Пригласить + Сочетания клавиш + Свернуть */}
       <div className="p-4 border-t border-gray-200 dark:border-gray-800">
+        {/* Пригласить команду */}
         <button
-          className={`flex items-center gap-3 px-3 py-2 w-full rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors ${
+          className={`flex items-center gap-3 px-3 py-2 w-full rounded-lg text-sm font-medium text-gray-500 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors ${
             isCollapsed ? "justify-center" : ""
           }`}
           title={isCollapsed ? "Пригласить команду" : ""}
@@ -98,14 +99,17 @@ export default function Sidebar() {
           <Plus size={18} className="shrink-0" />
           {!isCollapsed && <span>Пригласить команду</span>}
         </button>
+
+        {/* Сочетания клавиш — стиль как у «Свернуть панель» */}
         <button
+          onClick={() => setShowShortcuts(true)}
           className={`flex items-center gap-3 px-3 py-2 w-full mt-2 rounded-lg text-sm font-medium text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors ${
             isCollapsed ? "justify-center" : ""
           }`}
-          title={isCollapsed ? "Помощь и сочетания клавиш" : ""}
+          title={isCollapsed ? "Сочетания клавиш" : ""}
         >
           <HelpCircle size={18} className="shrink-0" />
-          {!isCollapsed && <span>Помощь и сочетания клавиш</span>}
+          {!isCollapsed && <span>Сочетания клавиш</span>}
         </button>
 
         {/* Кнопка сворачивания */}
@@ -123,6 +127,11 @@ export default function Sidebar() {
           )}
           {!isCollapsed && <span>Свернуть панель</span>}
         </button>
+
+        <KeyboardShortcutsModal
+          isOpen={showShortcuts}
+          onClose={() => setShowShortcuts(false)}
+        />
       </div>
     </aside>
   );

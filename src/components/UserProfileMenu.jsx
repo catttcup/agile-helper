@@ -3,8 +3,10 @@ import { LogOut, User, Settings, Keyboard } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { getSession, clearSession } from "../services/authService";
 import { useTheme } from "../context/ThemeContext";
+import KeyboardShortcutsModal from "./KeyboardShortcutsModal";
 
 export default function UserProfileMenu() {
+  const [showShortcuts, setShowShortcuts] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef(null);
   const navigate = useNavigate();
@@ -87,7 +89,10 @@ export default function UserProfileMenu() {
               Настройки аккаунта
             </Link>
             <button
-              onClick={() => setIsOpen(false)}
+              onClick={() => {
+                setIsOpen(false);
+                setShowShortcuts(true);
+              }}
               className="w-full text-left px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors flex items-center gap-2"
             >
               <Keyboard
@@ -134,6 +139,10 @@ export default function UserProfileMenu() {
           </div>
         </div>
       )}
+      <KeyboardShortcutsModal
+        isOpen={showShortcuts}
+        onClose={() => setShowShortcuts(false)}
+      />
     </div>
   );
 }

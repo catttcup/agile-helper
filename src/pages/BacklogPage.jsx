@@ -524,16 +524,6 @@ export default function BacklogPage({
               <option key={item}>{item}</option>
             ))}
           </select>
-          <select
-            value={label}
-            onChange={(event) => setLabel(event.target.value)}
-            className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#20232B] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors"
-          >
-            <option value="">Метки</option>
-            {labels.map((item) => (
-              <option key={item}>{item}</option>
-            ))}
-          </select>
           <div className="relative">
             <button
               onClick={() => setOpenSprintFilter(!openSprintFilter)}
@@ -787,20 +777,6 @@ export default function BacklogPage({
                   className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1A1C23] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors outline-none focus:border-violet-400"
                 />
               </div>
-              <input
-                value={form.labels.join(", ")}
-                onChange={(event) =>
-                  setForm((previous) => ({
-                    ...previous,
-                    labels: event.target.value
-                      .split(",")
-                      .map((item) => item.trim())
-                      .filter(Boolean),
-                  }))
-                }
-                placeholder="Метки через запятую"
-                className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1A1C23] px-3 py-2 text-sm text-gray-900 dark:text-gray-100 transition-colors outline-none focus:border-violet-400"
-              />
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   onClick={() => {

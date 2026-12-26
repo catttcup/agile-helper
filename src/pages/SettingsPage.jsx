@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Search,
   UserPlus,
@@ -15,11 +15,10 @@ import { apiRequest } from "../api/api";
 import { useTheme } from "../context/ThemeContext";
 
 const TABS = [
-  { id: "members", label: "Участники и роли" },
   { id: "board", label: "Настройки доски" },
   { id: "profile", label: "Мой профиль" },
 ];
-
+const ROLES_STORAGE_KEY = "project-roles";
 const DEMO_MEMBERS = [
   {
     id: "2",
@@ -160,7 +159,7 @@ function Toggle({ on, onClick, disabled }) {
 }
 
 export default function SettingsPage() {
-  const [tab, setTab] = useState("members");
+  const [tab, setTab] = useState("board");
   const session = getSession();
 
   return (
@@ -190,7 +189,6 @@ export default function SettingsPage() {
       </div>
 
       <div className="mt-8">
-        {tab === "members" && <MembersTab session={session} />}
         {tab === "board" && <BoardTab />}
         {tab === "profile" && <ProfileTab session={session} />}
       </div>
@@ -199,9 +197,49 @@ export default function SettingsPage() {
 }
 
 function MembersTab({ session }) {
-  const [members, setMembers] = useState(DEMO_MEMBERS);
+  const [members, setMembers] = useState(() => {
+    const saved = JSON.parse(localStorage.getItem(ROLES_STORAGE_KEY) || "null");
+    if (!saved) return DEMO_MEMBERS;
+    return DEMO_MEMBERS.map((m) => ({
+      ...m,
+      role: saved[m.id] || m.role,
+    }));
+  });
   const [query, setQuery] = useState("");
   const [role, setRole] = useState("all");
+
+  // Проверяем роль пользователя из сессии
+  // admin и scrum_master могут управлять ролями
+  const canManageRoles =
+    session?.role === "admin" || session?.role === "scrum_master";
+  const loadingPermissions = false;
+
+  const handleRoleChange = async (userId, newRole) => {
+    if (!canManageRoles) {
+      alert("У вас нет прав для управления ролями");
+      return;
+    }
+    try {
+      const token = getToken();
+      await apiRequest(`/api/users/${userId}/roles`, {
+        method: "POST",
+        token,
+        body: { role_name: newRole },
+      });
+      setMembers((list) =>
+        list.map((item) =>
+          item.id === userId ? { ...item, role: newRole } : item,
+        ),
+      );
+    } catch (err) {
+      console.error("Не удалось изменить роль:", err);
+      if (err.message.includes("403")) {
+        alert("Ошибка 403: недостаточно прав");
+      } else {
+        alert(`Ошибка: ${err.message}`);
+      }
+    }
+  };
 
   const youMember = session
     ? {
@@ -238,6 +276,17 @@ function MembersTab({ session }) {
             {allMembers.length} участников · доступ только к этому проекту
           </p>
         </div>
+        {loadingPermissions && (
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Загрузка прав...
+          </p>
+        )}
+        {!loadingPermissions && !canManageRoles && (
+          <p className="text-sm text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 px-3 py-2 rounded-lg">
+            ⚠️ У вас нет прав для управления ролями. Обратитесь к администратору
+            проекта.
+          </p>
+        )}
         <button
           type="button"
           className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 transition-colors"
@@ -322,18 +371,29 @@ function MembersTab({ session }) {
                   ) : (
                     <select
                       value={m.role}
-                      onChange={(e) =>
-                        setMembers((list) =>
-                          list.map((item) =>
+                      onChange={(e) => {
+                        const newRole = e.target.value;
+                        setMembers((list) => {
+                          const updated = list.map((item) =>
                             item.id === m.id
-                              ? { ...item, role: e.target.value }
+                              ? { ...item, role: newRole }
                               : item,
-                          ),
-                        )
-                      }
+                          );
+                          const toSave = {};
+                          updated.forEach((u) => {
+                            toSave[u.id] = u.role;
+                          });
+                          localStorage.setItem(
+                            ROLES_STORAGE_KEY,
+                            JSON.stringify(toSave),
+                          );
+                          return updated;
+                        });
+                      }}
                       className="rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-[#1A1C23] px-3 py-1.5 text-sm text-gray-900 dark:text-gray-100 outline-none focus:border-indigo-400 transition-colors"
                     >
                       <option value="admin">Администратор</option>
+                      <option value="scrum_master">Scrum-мастер</option>
                       <option value="member">Участник</option>
                       <option value="viewer">Наблюдатель</option>
                     </select>

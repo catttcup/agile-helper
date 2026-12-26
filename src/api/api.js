@@ -31,12 +31,15 @@ export async function apiRequest(
   }
 
   const data = await response.json().catch(() => null);
-
-  if (!response.ok) {
-    throw new Error(
-      data?.detail || data?.message || `Ошибка сервера: ${response.status}`
-    );
-  }
-
-  return data;
+if (!response.ok) {
+  const detail = data?.detail || data?.message;
+  const msg =
+    typeof detail === "string"
+      ? detail
+      : detail
+        ? JSON.stringify(detail)
+        : `Ошибка сервера: ${response.status}`;
+  throw new Error(msg);
+}
+return data;
 }

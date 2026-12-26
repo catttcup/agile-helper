@@ -177,18 +177,6 @@ export default function CreateTaskModal({
                 className={`${inputClass} dark:[color-scheme:dark]`}
               />
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Метки (через запятую)
-              </label>
-              <input
-                type="text"
-                value={labels}
-                onChange={(e) => setLabels(e.target.value)}
-                placeholder="Frontend, UX"
-                className={inputClass}
-              />
-            </div>
           </div>
 
           <div className="flex justify-end gap-2 mt-4 pt-4 border-t border-gray-100 dark:border-gray-700">

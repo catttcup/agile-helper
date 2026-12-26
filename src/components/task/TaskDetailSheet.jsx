@@ -305,29 +305,6 @@ export default function TaskDetailSheet({
                   Рабочее пространство
                 </span>
               </div>
-
-              <div className="flex items-center gap-3">
-                <span className="text-gray-500 dark:text-gray-400 w-32 flex items-center gap-2 whitespace-nowrap">
-                  <Tag size={16} className="text-gray-400 dark:text-gray-500" />{" "}
-                  Метки
-                </span>
-                <div className="flex flex-wrap gap-1">
-                  {task.labels && task.labels.length > 0 ? (
-                    task.labels.map((label, idx) => (
-                      <span
-                        key={idx}
-                        className="bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 px-2 py-0.5 rounded text-xs"
-                      >
-                        {label}
-                      </span>
-                    ))
-                  ) : (
-                    <span className="text-gray-400 dark:text-gray-500">
-                      Нет
-                    </span>
-                  )}
-                </div>
-              </div>
             </div>
 
             <div className="flex flex-col gap-4">

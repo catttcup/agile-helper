@@ -370,57 +370,6 @@ export default function BoardPage({
             )}
           </div>
 
-          {/* Фильтр: Метки */}
-          <div className="relative">
-            <button
-              onClick={() =>
-                setOpenFilter(openFilter === "label" ? null : "label")
-              }
-              className={`px-3 py-1.5 bg-white dark:bg-[#20232B] border rounded-md text-sm transition-colors ${
-                filterLabel
-                  ? "border-indigo-400 text-indigo-600 dark:text-indigo-400"
-                  : "border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300"
-              }`}
-            >
-              Метки {filterLabel && `: ${filterLabel}`} ▼
-            </button>
-            {openFilter === "label" && (
-              <div className="absolute top-full left-0 mt-1 w-40 bg-white dark:bg-[#20232B] border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg z-10 py-1">
-                <button
-                  onClick={() => {
-                    setFilterLabel(null);
-                    setOpenFilter(null);
-                  }}
-                  className="w-full text-left px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
-                >
-                  Все метки
-                </button>
-                {[
-                  ...new Set(
-                    Object.values(tasks)
-                      .flat()
-                      .flatMap((t) => t.labels || []),
-                  ),
-                ].map((label) => (
-                  <button
-                    key={label}
-                    onClick={() => {
-                      setFilterLabel(label);
-                      setOpenFilter(null);
-                    }}
-                    className={`w-full text-left px-3 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-700 ${
-                      filterLabel === label
-                        ? "text-indigo-600 dark:text-indigo-400 font-medium"
-                        : "text-gray-700 dark:text-gray-300"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
           {/* Спринт — выпадающий список */}
           <div className="relative">
             <button

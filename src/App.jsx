@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   BrowserRouter,
   Navigate,
+  useNavigate,
   Route,
   Routes,
   useLocation,
@@ -46,6 +47,7 @@ function groupTasksByStatus(tasksArray) {
     // Берем sprint_id из бэкенда и превращаем в sprintId для фронтенда
     const normalizedTask = {
       ...task,
+      id: task.id || `task-${task.task_id}`,
       sprintId: String(task.sprintId || task.sprint_id || "1"),
     };
 
@@ -62,16 +64,24 @@ function groupTasksByStatus(tasksArray) {
 
 function RequireAuth({ children }) {
   const location = useLocation();
+  const session = getSession();
 
-  return getSession() ? (
-    children
-  ) : (
-    <Navigate to="/login" replace state={{ from: location }} />
-  );
+  if (!session) {
+    window.location.href = "/login";
+    return null;
+  }
+
+  return children;
 }
 
 function RequireProject({ children }) {
-  return getSelectedProject() ? children : <Navigate to="/projects" replace />;
+  const project = getSelectedProject();
+  if (!project) {
+    // Используем window.location вместо Navigate, чтобы избежать цикла
+    window.location.href = "/projects";
+    return null;
+  }
+  return children;
 }
 
 function Logout() {
@@ -92,6 +102,7 @@ function AppLayout() {
   const [aiContext, setAiContext] = useState(null);
   const [selectedTask, setSelectedTask] = useState(null);
   const [globalTasks, setGlobalTasks] = useState(emptyTasks);
+  const navigate = useNavigate();
   const [selectedProjectId, setSelectedProjectId] = useState(
     getSelectedProject()?.id,
   );
@@ -168,6 +179,8 @@ function AppLayout() {
                   <BacklogPage
                     tasks={globalTasks}
                     onTasksChange={setGlobalTasks}
+                    onOpenTask={(task) => setSelectedTask(task)}
+                    onOpenBoard={() => navigate("/")}
                   />
                 </RequireProject>
               }

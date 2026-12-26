@@ -255,7 +255,10 @@ export default function AIChatPanel({
   const handleApplyEstimate = async (msg) => {
     try {
       const token = getToken();
-      const points = msg.estimate?.story_points || msg.estimate?.points;
+      const points =
+        msg.estimate?.estimate_sp ||
+        msg.estimate?.story_points ||
+        msg.estimate?.points;
       if (!points) return;
       await apiRequest(`/api/tasks/${contextTask.task_id || contextTask.id}`, {
         method: "PATCH",
@@ -436,7 +439,11 @@ export default function AIChatPanel({
                       className="mt-2 px-3 py-1.5 bg-indigo-600 text-white rounded-lg text-xs font-medium hover:bg-indigo-700"
                     >
                       ✅ Применить оценку (
-                      {msg.estimate.story_points || msg.estimate.points} SP)
+                      {msg.estimate.estimate_sp ||
+                        msg.estimate.story_points ||
+                        msg.estimate.points ||
+                        "?"}{" "}
+                      SP)
                     </button>
                   )}
 

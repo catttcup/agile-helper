@@ -57,7 +57,7 @@ export default function ProjectsPage() {
 
   function logout() {
     clearSession();
-    navigate("/login", { replace: true });
+    window.location.replace("/login");
   }
 
   if (isLoading) {

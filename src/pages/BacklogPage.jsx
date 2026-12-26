@@ -10,6 +10,8 @@ import {
   Pencil,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { apiRequest } from "../api/api";
+import { getToken } from "../services/authService";
 import {
   normalizePriority,
   priorityToBackend,
@@ -88,6 +90,7 @@ export default function BacklogPage({
       Object.entries(tasks).flatMap(([status, items]) =>
         (items || []).map((task, index) => ({
           ...task,
+          id: task.id || `PLT-${task.task_id || task.project_id || index}`,
           status,
           epicId: task.epicId || "workspace",
           order: task.order ?? index,
@@ -100,10 +103,11 @@ export default function BacklogPage({
 
   const filteredTasks = allTasks.filter((task) => {
     const query = search.trim().toLowerCase();
+    const taskIdStr = String(task.id || task.task_id || "");
     return (
       (!query ||
         task.title?.toLowerCase().includes(query) ||
-        task.id?.toLowerCase().includes(query)) &&
+        taskIdStr.toLowerCase().includes(query)) &&
       (!assignee || task.assignee === assignee) &&
       (!priority || task.priority === priority) &&
       (!label || task.labels?.includes(label)) &&
@@ -129,45 +133,99 @@ export default function BacklogPage({
     });
   }
 
-  function createTask() {
+  async function createTask() {
     if (!form.title.trim()) return;
-    const task = {
-      ...form,
-      id: createTaskId(tasks),
-      title: form.title.trim(),
-      sprintId: form.sprintId || "1",
-      epicId: activeEpic,
-      order: Date.now(),
-      deadline: form.deadline || null,
-      priority: priorityToBackend(form.priority),
-    };
-    updateTasks((previous) => ({
-      ...previous,
-      todo: [task, ...(previous.todo || [])],
-    }));
-    setForm(EMPTY_TASK);
-    setCreating(false);
+
+    try {
+      const token = getToken();
+      const project = JSON.parse(
+        localStorage.getItem("agile-helper-selected-project") || "null",
+      );
+
+      // Отправляем POST на бэкенд с правильными полями
+      const createdTask = await apiRequest("/api/tasks", {
+        method: "POST",
+        token,
+        body: {
+          title: form.title.trim(),
+          description: form.description || "",
+          status: "todo", // Колонка "К работе"
+          priority: priorityToBackend(form.priority),
+          points: Number(form.points) || 0,
+          assignee: form.assignee || "АК",
+          sprint_id: Number(form.sprintId) || 1,
+          due_date: form.deadline || null,
+          project_id: project?.project_id || project?.id || null,
+        },
+      });
+
+      // Добавляем созданную задачу в локальный стейт
+      const taskWithMeta = {
+        ...createdTask,
+        id: createdTask.task_id || createdTask.id,
+        epicId: activeEpic,
+        order: Date.now(),
+        status: "todo",
+      };
+
+      updateTasks((previous) => ({
+        ...previous,
+        todo: [taskWithMeta, ...(previous.todo || [])],
+      }));
+
+      setForm(EMPTY_TASK);
+      setCreating(false);
+    } catch (err) {
+      console.error("Не удалось создать задачу:", err);
+      alert(`Ошибка: ${err.message}`);
+    }
   }
 
-  function saveTask() {
+  async function saveTask() {
     if (!editing || !form.title.trim()) return;
-    updateTasks((previous) => ({
-      ...previous,
-      [editing.status]: (previous[editing.status] || []).map((task) =>
-        task.id === editing.id
-          ? {
-              ...task,
-              ...form,
-              title: form.title.trim(),
-              deadline: form.deadline || null,
-              epicId: activeEpic,
-              priority: priorityToBackend(form.priority),
-            }
-          : task,
-      ),
-    }));
-    setEditing(null);
-    setForm(EMPTY_TASK);
+
+    try {
+      const token = getToken();
+      const taskId = editing.task_id || editing.id;
+
+      // Отправляем PATCH на бэкенд
+      await apiRequest(`/api/tasks/${taskId}`, {
+        method: "PATCH",
+        token,
+        body: {
+          title: form.title.trim(),
+          description: form.description || "",
+          priority: priorityToBackend(form.priority),
+          points: Number(form.points) || 0,
+          assignee: form.assignee || "АК",
+          due_date: form.deadline || null,
+          sprint_id: Number(form.sprintId) || 1,
+        },
+      });
+
+      // Обновляем локальный стейт
+      updateTasks((previous) => ({
+        ...previous,
+        [editing.status]: (previous[editing.status] || []).map((task) =>
+          (task.task_id || task.id) === taskId
+            ? {
+                ...task,
+                ...form,
+                title: form.title.trim(),
+                deadline: form.deadline || null,
+                epicId: activeEpic,
+                priority: priorityToBackend(form.priority),
+              }
+            : task,
+        ),
+      }));
+
+      setEditing(null);
+      setForm(EMPTY_TASK);
+    } catch (err) {
+      console.error("Не удалось сохранить задачу:", err);
+      alert(`Ошибка: ${err.message}`);
+    }
   }
 
   function startEditing(task) {
@@ -574,7 +632,7 @@ export default function BacklogPage({
             {!collapsed[group.id] && (
               <div>
                 {group.tasks.map((task) => (
-                  <TaskRow key={task.id} task={task} />
+                  <TaskRow key={task.task_id || task.id} task={task} /> // <-- БЫЛО key={task.id}
                 ))}
               </div>
             )}
